@@ -20,7 +20,7 @@ if __name__ == '__main__':
     qp.environ['N_JOBS'] = -1
     n_bags_val = 250
     n_bags_test = 1000
-    for optim in ['mae']:
+    for optim in ['mae', 'mrae']:
         result_dir = f'results/ucimulti/{optim}'
 
         os.makedirs(result_dir, exist_ok=True)

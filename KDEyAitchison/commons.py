@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 
 METHODS = ['PACC',
            'EMQ',
-           # 'KDEy-ML',
+           'KDEy-ML',
            'KDEy-MLA'
            ]
 
