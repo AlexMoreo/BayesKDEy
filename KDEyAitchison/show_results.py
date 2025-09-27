@@ -24,7 +24,7 @@ if __name__ == '__main__':
             global_result_path = f'{result_dir}/{method}'
             print(f'Method\tDataset\tMAE\tMRAE\tKLD')
             for dataset in qp.datasets.UCI_MULTICLASS_DATASETS:
-                print(dataset)
+                # print(dataset)
                 local_result_path = global_result_path + '_' + dataset
                 if os.path.exists(local_result_path + '.dataframe'):
                     report = pd.read_csv(local_result_path+'.dataframe')

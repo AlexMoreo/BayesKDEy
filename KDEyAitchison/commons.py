@@ -5,7 +5,7 @@ from quapy.method.aggregative import EMQ, KDEyML
 from sklearn.linear_model import LogisticRegression
 
 METHODS = ['EMQ',
-           # 'KDEy-ML',
+           'KDEy-ML',
            'KDEy-MLA'
            ]
 
@@ -17,7 +17,7 @@ hyper_LR = {
 }
 
 hyper_kde = {
-    'bandwidth': np.linspace(0.01, 0.2, 20)
+    'bandwidth': np.linspace(0.001, 0.5, 100)
 }
 
 hyper_kde_aitchison = {
