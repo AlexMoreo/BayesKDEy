@@ -33,6 +33,6 @@ if __name__ == '__main__':
                     print(f'{method}\t{dataset}\t{report["mae"].mean():.5f}')
                     table.add(benchmark=dataset, method=method, v=report["mae"].values)
                 else:
-                    print(dataset, 'not found')
+                    print(dataset, 'not found for method', method)
     table.latexPDF(f'./tables/{optim}.pdf', landscape=False)
 
