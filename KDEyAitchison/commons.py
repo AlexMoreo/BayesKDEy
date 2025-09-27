@@ -1,11 +1,12 @@
 import numpy as np
 import pandas as pd
 
-from quapy.method.aggregative import EMQ, KDEyML
+from quapy.method.aggregative import EMQ, KDEyML, PACC
 from sklearn.linear_model import LogisticRegression
 
-METHODS = ['EMQ',
-           'KDEy-ML',
+METHODS = ['PACC',
+           'EMQ',
+           # 'KDEy-ML',
            'KDEy-MLA'
            ]
 
@@ -37,6 +38,9 @@ def new_method(method, **lr_kwargs):
     elif method == 'EMQ':
         param_grid = hyper_LR
         quantifier = EMQ(lr)
+    elif method == 'PACC':
+        param_grid = hyper_LR
+        quantifier = PACC(lr)
     else:
         raise NotImplementedError('unknown method', method)
 
