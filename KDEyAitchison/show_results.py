@@ -17,8 +17,8 @@ SEED = 1
 
 if __name__ == '__main__':
     print(qp.datasets.UCI_MULTICLASS_DATASETS)
-    table = LatexTable()
-    for optim in ['mae']:
+    for optim in ['mae', 'mrae']:
+        table = LatexTable()
         result_dir = f'results/ucimulti/{optim}'
 
         for method in METHODS:
@@ -30,9 +30,9 @@ if __name__ == '__main__':
                 local_result_path = global_result_path + '_' + dataset
                 if os.path.exists(local_result_path + '.dataframe'):
                     report = pd.read_csv(local_result_path+'.dataframe')
-                    print(f'{method}\t{dataset}\t{report["mae"].mean():.5f}')
-                    table.add(benchmark=dataset, method=method, v=report["mae"].values)
+                    print(f'{method}\t{dataset}\t{report[optim].mean():.5f}')
+                    table.add(benchmark=dataset, method=method, v=report[optim].values)
                 else:
                     print(dataset, 'not found for method', method)
-    table.latexPDF(f'./tables/{optim}.pdf', landscape=False)
+        table.latexPDF(f'./tables/{optim}.pdf', landscape=False)
 
