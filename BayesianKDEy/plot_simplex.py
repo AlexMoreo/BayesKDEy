@@ -3,7 +3,15 @@ import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
 
 
-def plot_prev_points(prevs, true_prev):
+def plot_prev_points(prevs, true_prev, point_estim, train_prev):
+    plt.rcParams.update({
+        'font.size': 10,  # tamaño base de todo el texto
+        'axes.titlesize': 12,  # título del eje
+        'axes.labelsize': 10,  # etiquetas de ejes
+        'xtick.labelsize': 8,  # etiquetas de ticks
+        'ytick.labelsize': 8,
+        'legend.fontsize': 9,  # leyenda
+    })
 
     def cartesian(p):
         dim = p.shape[-1]
@@ -17,13 +25,13 @@ def plot_prev_points(prevs, true_prev):
     v2 = np.array([1, 0])
     v3 = np.array([0.5, np.sqrt(3)/2])
 
-    # transform (a,b,c) -> Cartesian coordinates
-    x, y = cartesian(prevs)
-
     # Plot
     fig, ax = plt.subplots(figsize=(6, 6))
-    ax.scatter(x, y, s=50, alpha=0.05, edgecolors='none')
-    ax.scatter(*cartesian(true_prev), s=5, alpha=1)
+    ax.scatter(*cartesian(prevs), s=50, alpha=0.05, edgecolors='none', label='samples')
+    ax.scatter(*cartesian(prevs.mean(axis=0)), s=10, alpha=1, label='sample-mean', edgecolors='black')
+    ax.scatter(*cartesian(true_prev), s=10, alpha=1, label='true-prev', edgecolors='black')
+    ax.scatter(*cartesian(point_estim), s=10, alpha=1, label='KDEy-estim', edgecolors='black')
+    ax.scatter(*cartesian(train_prev), s=10, alpha=1, label='train-prev', edgecolors='black')
 
     # edges
     triangle = np.array([v1, v2, v3, v1])
@@ -36,6 +44,13 @@ def plot_prev_points(prevs, true_prev):
 
     ax.set_aspect('equal')
     ax.axis('off')
+    plt.legend(
+        loc='center left',
+        bbox_to_anchor=(1.05, 0.5),
+        # ncol=3,
+        # frameon=False
+    )
+    plt.tight_layout()
     plt.show()
 
 
@@ -50,7 +65,7 @@ def plot_prev_points_matplot(points):
 
     # kde
     xy = np.vstack([x, y])
-    kde = gaussian_kde(xy)
+    kde = gaussian_kde(xy, bw_method=0.25)
     xmin, xmax = 0, 1
     ymin, ymax = 0, np.sqrt(3) / 2
 
@@ -91,4 +106,7 @@ def plot_prev_points_matplot(points):
     ax.axis('off')
     plt.show()
 
-
+if __name__ == '__main__':
+    n = 1000
+    points = np.random.dirichlet([2, 3, 4], size=n)
+    plot_prev_points_matplot(points)
