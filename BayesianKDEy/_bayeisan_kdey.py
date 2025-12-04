@@ -166,7 +166,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                 recent_accept_rate = np.mean(acceptance_history[-100:])
                 step_size *= np.exp(adapt_rate * (recent_accept_rate - target_acceptance))
                 # step_size = float(np.clip(step_size, min_step, max_step))
-                print(f'acceptance-rate={recent_accept_rate*100:.3f}%, step-size={step_size:.5f}')
+                # print(f'acceptance-rate={recent_accept_rate*100:.3f}%, step-size={step_size:.5f}')
 
         # remove "warmup" initial iterations
         samples = np.asarray(samples[self.num_warmup:])
