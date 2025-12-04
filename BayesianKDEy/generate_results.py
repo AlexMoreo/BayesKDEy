@@ -105,6 +105,8 @@ for setup in ['binary', 'multiclass']:
             df = df[df["dataset"] != data_name]
 
     for region in ['CI', 'CE', 'CLR', 'ILR']:
+        if setup == 'binary' and region=='ILR':
+            continue
         pv = pd.pivot_table(
             df, index='dataset', columns='method', values=['ae', f'c-{region}', f'a-{region}'], margins=True
         )

@@ -48,7 +48,7 @@ def method():
     # yield 'BootstrapKDEy', KDEyML(LR()), kdey_hyper, lambda hyper: AggregativeBootstrap(KDEyML(LR(), **hyper), n_test_samples=1000, random_state=0, verbose=True),
     # yield 'BayesianKDEy', KDEyML(LR()), kdey_hyper, lambda hyper: BayesianKDEy(mcmc_seed=0, **hyper),
     return 'BayKDE*CLR', KDEyCLR(LR()), kdey_hyper_clr, lambda hyper: BayesianKDEy(kernel='aitchison', mcmc_seed=0,
-                                                                                   explore_CLR=True,
+                                                                                   explore=True,
                                                                                    step_size=.15,
                                                                                    # num_warmup = 5000,
                                                                                    # num_samples = 10_000,
