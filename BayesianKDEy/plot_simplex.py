@@ -1,9 +1,21 @@
+import os
+import pickle
+from pathlib import Path
+
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
 from scipy.stats import gaussian_kde
 
+from method.confidence import ConfidenceIntervals, ConfidenceEllipseSimplex, ConfidenceEllipseCLR
 
-def plot_prev_points(prevs, true_prev, point_estim, train_prev):
+
+def plot_prev_points(prevs=None, true_prev=None, point_estim=None, train_prev=None, show_mean=True, show_legend=True,
+                     region=None,
+                     region_resolution=1000,
+                     confine_region_in_simplex=False,
+                     save_path=None):
+
     plt.rcParams.update({
         'font.size': 10,  # tamaño base de todo el texto
         'axes.titlesize': 12,  # título del eje
@@ -20,6 +32,15 @@ def plot_prev_points(prevs, true_prev, point_estim, train_prev):
         y = p[:, 2] * np.sqrt(3) / 2
         return x, y
 
+    def barycentric_from_xy(x, y):
+        """
+        Given cartesian (x,y) in simplex returns baricentric coordinates (p1,p2,p3).
+        """
+        p3 = 2 * y / np.sqrt(3)
+        p2 = x - 0.5 * p3
+        p1 = 1 - p2 - p3
+        return np.stack([p1, p2, p3], axis=-1)
+
     # simplex coordinates
     v1 = np.array([0, 0])
     v2 = np.array([1, 0])
@@ -27,31 +48,78 @@ def plot_prev_points(prevs, true_prev, point_estim, train_prev):
 
     # Plot
     fig, ax = plt.subplots(figsize=(6, 6))
-    ax.scatter(*cartesian(prevs), s=10, alpha=0.5, edgecolors='none', label='samples')
-    ax.scatter(*cartesian(prevs.mean(axis=0)), s=10, alpha=1, label='sample-mean', edgecolors='black')
-    ax.scatter(*cartesian(true_prev), s=10, alpha=1, label='true-prev', edgecolors='black')
-    ax.scatter(*cartesian(point_estim), s=10, alpha=1, label='KDEy-estim', edgecolors='black')
-    ax.scatter(*cartesian(train_prev), s=10, alpha=1, label='train-prev', edgecolors='black')
+
+    if region is not None:
+        # rectangular mesh
+        xs = np.linspace(0, 1, region_resolution)
+        ys = np.linspace(0, np.sqrt(3)/2, region_resolution)
+        grid_x, grid_y = np.meshgrid(xs, ys)
+
+        # 2 barycentric
+        pts_bary = barycentric_from_xy(grid_x, grid_y)
+
+        # mask within simplex
+        if confine_region_in_simplex:
+            in_simplex = np.all(pts_bary >= 0, axis=-1)
+        else:
+            in_simplex = np.full(shape=(region_resolution, region_resolution), fill_value=True, dtype=bool)
+
+        # evaluar la región solo en puntos válidos
+        mask = np.zeros_like(in_simplex, dtype=float)
+        valid_pts = pts_bary[in_simplex]
+
+        mask_vals = np.array([float(region(p)) for p in valid_pts])
+        mask[in_simplex] = mask_vals
+
+        # pintar el fondo
+
+        white_and_color = ListedColormap([
+            (1, 1, 1, 1),  # color for value 0
+            (0.7, .0, .0, .5)  # color for value 1
+        ])
+
+
+        ax.pcolormesh(
+            xs, ys, mask,
+            shading='auto',
+            cmap=white_and_color,
+            alpha=0.5
+        )
+
+    ax.scatter(*cartesian(prevs), s=15, alpha=0.5, edgecolors='none', label='samples')
+    if show_mean:
+        ax.scatter(*cartesian(prevs.mean(axis=0)), s=10, alpha=1, label='sample-mean', edgecolors='black')
+    if train_prev is not None:
+        ax.scatter(*cartesian(true_prev), s=10, alpha=1, label='true-prev', edgecolors='black')
+    if point_estim is not None:
+        ax.scatter(*cartesian(point_estim), s=10, alpha=1, label='KDEy-estim', edgecolors='black')
+    if train_prev is not None:
+        ax.scatter(*cartesian(train_prev), s=10, alpha=1, label='train-prev', edgecolors='black')
+
+
 
     # edges
     triangle = np.array([v1, v2, v3, v1])
     ax.plot(triangle[:, 0], triangle[:, 1], color='black')
 
     # vertex labels
-    ax.text(-0.05, -0.05, "y=0", ha='right', va='top')
-    ax.text(1.05, -0.05, "y=1", ha='left', va='top')
-    ax.text(0.5, np.sqrt(3)/2 + 0.05, "y=2", ha='center', va='bottom')
+    ax.text(-0.05, -0.05, "Y=1", ha='right', va='top')
+    ax.text(1.05, -0.05, "Y=2", ha='left', va='top')
+    ax.text(0.5, np.sqrt(3)/2 + 0.05, "Y=3", ha='center', va='bottom')
 
     ax.set_aspect('equal')
     ax.axis('off')
-    plt.legend(
-        loc='center left',
-        bbox_to_anchor=(1.05, 0.5),
-        # ncol=3,
-        # frameon=False
-    )
+    if show_legend:
+        plt.legend(
+            loc='center left',
+            bbox_to_anchor=(1.05, 0.5),
+        )
     plt.tight_layout()
-    plt.show()
+    if save_path is None:
+        plt.show()
+    else:
+        os.makedirs(Path(save_path).parent, exist_ok=True)
+        plt.savefig(save_path)
 
 
 def plot_prev_points_matplot(points):
@@ -107,6 +175,19 @@ def plot_prev_points_matplot(points):
     plt.show()
 
 if __name__ == '__main__':
+    np.random.seed(1)
+
     n = 1000
-    points = np.random.dirichlet([2, 3, 4], size=n)
-    plot_prev_points_matplot(points)
+    alpha = [3,5,10]
+    prevs = np.random.dirichlet(alpha, size=n)
+
+    def regions():
+        yield 'CI', ConfidenceIntervals(prevs)
+        yield 'CE', ConfidenceEllipseSimplex(prevs)
+        yield 'CLR', ConfidenceEllipseCLR(prevs)
+
+    alpha_str = ','.join([f'{str(i)}' for i in alpha])
+    for crname, cr in regions():
+        plot_prev_points(prevs, show_mean=True, show_legend=False, region=cr.coverage, region_resolution=5000,
+                         save_path=f'./plots/simplex_{crname}_alpha{alpha_str}.png')
+
