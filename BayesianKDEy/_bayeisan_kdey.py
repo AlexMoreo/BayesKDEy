@@ -128,7 +128,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
             elif self.explore=='ilr':
                 ilr = ILRtransformation()
                 ilr_point = ilr(prev)
-                dir_noise = rng.normal(scale=step_size, size=d)
+                dir_noise = rng.normal(scale=step_size, size=d-1)
                 ilr_neighbour = ilr_point + dir_noise
                 neighbour = ilr.inverse(ilr_neighbour)
                 assert in_simplex(neighbour), 'wrong ILR transformation'
