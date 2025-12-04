@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from scipy.stats import gaussian_kde
 
-from method.confidence import ConfidenceIntervals, ConfidenceEllipseSimplex, ConfidenceEllipseCLR
+from method.confidence import ConfidenceIntervals, ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR
 
 
 def plot_prev_points(prevs=None, true_prev=None, point_estim=None, train_prev=None, show_mean=True, show_legend=True,
@@ -185,9 +185,11 @@ if __name__ == '__main__':
         yield 'CI', ConfidenceIntervals(prevs)
         yield 'CE', ConfidenceEllipseSimplex(prevs)
         yield 'CLR', ConfidenceEllipseCLR(prevs)
+        yield 'ILR', ConfidenceEllipseILR(prevs)
 
+    resolution = 100
     alpha_str = ','.join([f'{str(i)}' for i in alpha])
     for crname, cr in regions():
-        plot_prev_points(prevs, show_mean=True, show_legend=False, region=cr.coverage, region_resolution=5000,
-                         save_path=f'./plots/simplex_{crname}_alpha{alpha_str}.png')
+        plot_prev_points(prevs, show_mean=True, show_legend=False, region=cr.coverage, region_resolution=resolution,
+                         save_path=f'./plots/simplex_{crname}_alpha{alpha_str}_res{resolution}.png')
 

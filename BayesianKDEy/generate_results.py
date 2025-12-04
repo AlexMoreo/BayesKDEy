@@ -7,7 +7,7 @@ import pandas as pd
 from glob import glob
 from pathlib import Path
 import quapy as qp
-from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR
+from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR
 
 pd.set_option('display.max_columns', None)
 pd.set_option('display.width', 2000)
@@ -45,6 +45,17 @@ def update_pickle(report, pickle_path, updated_dict:dict):
     pickle.dump(report, open(pickle_path, 'wb'), protocol=pickle.HIGHEST_PROTOCOL)
 
 
+def update_pickle_with_region(report, file, conf_name, conf_region_class):
+    if f'coverage-{conf_name}' not in report:
+        cov, amp = compute_coverage_amplitude(conf_region_class)
+
+        update_fields = {
+            f'coverage-{conf_name}': cov,
+            f'amplitude-{conf_name}': amp,
+        }
+
+        update_pickle(report, file, update_fields)
+
 for setup in ['binary', 'multiclass']:
     path = f'./results/{setup}/*.pkl'
     table = defaultdict(list)
@@ -60,24 +71,18 @@ for setup in ['binary', 'multiclass']:
         table['c-CI'].extend(results['coverage'])
         table['a-CI'].extend(results['amplitude'])
 
-        if 'coverage-CE' not in report:
-            covCE, ampCE = compute_coverage_amplitude(ConfidenceEllipseSimplex)
-            covCLR, ampCLR = compute_coverage_amplitude(ConfidenceEllipseCLR)
-
-            update_fields = {
-                'coverage-CE': covCE,
-                'amplitude-CE': ampCE,
-                'coverage-CLR': covCLR,
-                'amplitude-CLR': ampCLR
-            }
-
-            update_pickle(report, file, update_fields)
+        update_pickle_with_region(report, file, conf_name='CE', conf_region_class=ConfidenceEllipseSimplex)
+        update_pickle_with_region(report, file, conf_name='CLR', conf_region_class=ConfidenceEllipseCLR)
+        update_pickle_with_region(report, file, conf_name='ILR', conf_region_class=ConfidenceEllipseILR)
 
         table['c-CE'].extend(report['coverage-CE'])
         table['a-CE'].extend(report['amplitude-CE'])
 
         table['c-CLR'].extend(report['coverage-CLR'])
         table['a-CLR'].extend(report['amplitude-CLR'])
+
+        table['c-ILR'].extend(report['coverage-ILR'])
+        table['a-ILR'].extend(report['amplitude-ILR'])
 
 
     df = pd.DataFrame(table)
@@ -99,7 +104,7 @@ for setup in ['binary', 'multiclass']:
         if n > max_classes:
             df = df[df["dataset"] != data_name]
 
-    for region in ['CI', 'CE', 'CLR']:
+    for region in ['CI', 'CE', 'CLR', 'ILR']:
         pv = pd.pivot_table(
             df, index='dataset', columns='method', values=['ae', f'c-{region}', f'a-{region}'], margins=True
         )
