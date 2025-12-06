@@ -43,6 +43,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                  region: str = 'intervals',
                  explore='simplex',
                  step_size=0.05,
+                 temperature=1.,
                  verbose: bool = False):
 
         if num_warmup <= 0:
@@ -51,6 +52,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
             raise ValueError(f'parameter {num_samples=} must be a positive integer')
         assert explore in ['simplex', 'clr', 'ilr'], \
             f'unexpected value for param {explore=}; valid ones are "simplex", "clr", and "ilr"'
+        assert temperature>0., f'temperature must be >0'
 
         super().__init__(classifier, fit_classifier, val_split)
         self.bandwidth = KDEBase._check_bandwidth(bandwidth, kernel)
@@ -62,6 +64,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         self.region = region
         self.explore = explore
         self.step_size = step_size
+        self.temperature = temperature
         self.verbose = verbose
 
     def aggregation_fit(self, classif_predictions, labels):
@@ -99,7 +102,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         def log_likelihood(prev, epsilon=1e-10):
             test_likelihoods = prev @ test_densities
             test_loglikelihood = np.log(test_likelihoods + epsilon)
-            return np.sum(test_loglikelihood)
+            return (1./self.temperature) * np.sum(test_loglikelihood)
 
         # def log_prior(prev):
             # todo: adapt to arbitrary prior knowledge (e.g., something around training prevalence)
@@ -167,7 +170,8 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                 recent_accept_rate = np.mean(acceptance_history[-100:])
                 step_size *= np.exp(adapt_rate * (recent_accept_rate - target_acceptance))
                 # step_size = float(np.clip(step_size, min_step, max_step))
-                # print(f'acceptance-rate={recent_accept_rate*100:.3f}%, step-size={step_size:.5f}')
+                if i %100==0:
+                    print(f'acceptance-rate={recent_accept_rate*100:.3f}%, step-size={step_size:.5f}')
 
         # remove "warmup" initial iterations
         samples = np.asarray(samples[self.num_warmup:])

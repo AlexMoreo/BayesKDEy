@@ -5,7 +5,7 @@ from sklearn.metrics import confusion_matrix
 
 import quapy as qp
 import quapy.functional as F
-from functional import CompositionalTransformation, CLRtransformation, ILRtransformation
+from quapy.functional import CompositionalTransformation, CLRtransformation, ILRtransformation
 from quapy.method import _bayesian
 from quapy.data import LabelledCollection
 from quapy.method.aggregative import AggregativeQuantifier, AggregativeCrispQuantifier, AggregativeSoftQuantifier, BinaryAggregativeQuantifier
