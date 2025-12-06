@@ -7,13 +7,37 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from scipy.stats import gaussian_kde
 
-from method.confidence import ConfidenceIntervals, ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR
+from method.confidence import (ConfidenceIntervals as CI,
+                               ConfidenceEllipseSimplex as CE,
+                               ConfidenceEllipseCLR as CLR,
+                               ConfidenceEllipseILR as ILR)
+
+
+
+def get_region_colormap(name="blue", alpha=0.40):
+    name = name.lower()
+    if name == "blue":
+        base = (76/255, 114/255, 176/255)
+    elif name == "orange":
+        base = (221/255, 132/255, 82/255)
+    elif name == "violet":
+        base = (129/255, 114/255, 178/255)
+    else:
+        raise ValueError(f"Unknown palette name: {name}")
+
+    cmap = ListedColormap([
+        (1, 1, 1, 0),              # 0: transparent white
+        (base[0], base[1], base[2], alpha)  # 1: color
+    ])
+
+    return cmap
 
 
 def plot_prev_points(prevs=None, true_prev=None, point_estim=None, train_prev=None, show_mean=True, show_legend=True,
                      region=None,
                      region_resolution=1000,
                      confine_region_in_simplex=False,
+                     color='blue',
                      save_path=None):
 
     plt.rcParams.update({
@@ -50,12 +74,21 @@ def plot_prev_points(prevs=None, true_prev=None, point_estim=None, train_prev=No
     fig, ax = plt.subplots(figsize=(6, 6))
 
     if region is not None:
+        if callable(region):
+            region_list = [("region", region)]
+        else:
+            region_list = region  # lista de (name, fn)
+
+    if region is not None:
         # rectangular mesh
-        xs = np.linspace(0, 1, region_resolution)
-        ys = np.linspace(0, np.sqrt(3)/2, region_resolution)
+        x_min, x_max = -0.2, 1.2
+        y_min, y_max = -0.2, np.sqrt(3) / 2 + 0.2
+
+        xs = np.linspace(x_min, x_max, region_resolution)
+        ys = np.linspace(y_min, y_max, region_resolution)
         grid_x, grid_y = np.meshgrid(xs, ys)
 
-        # 2 barycentric
+        # barycentric
         pts_bary = barycentric_from_xy(grid_x, grid_y)
 
         # mask within simplex
@@ -64,29 +97,23 @@ def plot_prev_points(prevs=None, true_prev=None, point_estim=None, train_prev=No
         else:
             in_simplex = np.full(shape=(region_resolution, region_resolution), fill_value=True, dtype=bool)
 
-        # evaluar la región solo en puntos válidos
-        mask = np.zeros_like(in_simplex, dtype=float)
-        valid_pts = pts_bary[in_simplex]
+        # --- Colormap 0 → blanco, 1 → rojo semitransparente ---
 
-        mask_vals = np.array([float(region(p)) for p in valid_pts])
-        mask[in_simplex] = mask_vals
+        # iterar sobre todas las regiones
+        for (rname, rfun) in region_list:
+            mask = np.zeros_like(in_simplex, dtype=float)
+            valid_pts = pts_bary[in_simplex]
+            mask_vals = np.array([float(rfun(p)) for p in valid_pts])
+            mask[in_simplex] = mask_vals
 
-        # pintar el fondo
+            ax.pcolormesh(
+                xs, ys, mask,
+                shading='auto',
+                cmap=get_region_colormap(color),
+                alpha=0.3,
+            )
 
-        white_and_color = ListedColormap([
-            (1, 1, 1, 1),  # color for value 0
-            (0.7, .0, .0, .5)  # color for value 1
-        ])
-
-
-        ax.pcolormesh(
-            xs, ys, mask,
-            shading='auto',
-            cmap=white_and_color,
-            alpha=0.5
-        )
-
-    ax.scatter(*cartesian(prevs), s=15, alpha=0.5, edgecolors='none', label='samples')
+    ax.scatter(*cartesian(prevs), s=15, alpha=0.5, edgecolors='none', label='samples', color='black', linewidth=0.5)
     if show_mean:
         ax.scatter(*cartesian(prevs.mean(axis=0)), s=10, alpha=1, label='sample-mean', edgecolors='black')
     if train_prev is not None:
@@ -95,8 +122,6 @@ def plot_prev_points(prevs=None, true_prev=None, point_estim=None, train_prev=No
         ax.scatter(*cartesian(point_estim), s=10, alpha=1, label='KDEy-estim', edgecolors='black')
     if train_prev is not None:
         ax.scatter(*cartesian(train_prev), s=10, alpha=1, label='train-prev', edgecolors='black')
-
-
 
     # edges
     triangle = np.array([v1, v2, v3, v1])
@@ -179,17 +204,21 @@ if __name__ == '__main__':
 
     n = 1000
     alpha = [3,5,10]
+    # alpha = [10,1,1]
     prevs = np.random.dirichlet(alpha, size=n)
 
     def regions():
-        yield 'CI', ConfidenceIntervals(prevs)
-        yield 'CE', ConfidenceEllipseSimplex(prevs)
-        yield 'CLR', ConfidenceEllipseCLR(prevs)
-        yield 'ILR', ConfidenceEllipseILR(prevs)
+        confs = [0.99, 0.95, 0.90]
+        yield 'CI', [(f'{int(c*100)}%', CI(prevs, confidence_level=c).coverage) for c in confs]
+        yield 'CI-b', [(f'{int(c * 100)}%', CI(prevs, confidence_level=c, bonferroni_correction=True).coverage) for c in confs]
+        yield 'CE', [(f'{int(c*100)}%', CE(prevs, confidence_level=c).coverage) for c in confs]
+        yield 'CLR', [(f'{int(c*100)}%', CLR(prevs, confidence_level=c).coverage) for c in confs]
+        yield 'ILR', [(f'{int(c*100)}%', ILR(prevs, confidence_level=c).coverage) for c in confs]
 
-    resolution = 100
+    resolution = 1000
     alpha_str = ','.join([f'{str(i)}' for i in alpha])
     for crname, cr in regions():
-        plot_prev_points(prevs, show_mean=True, show_legend=False, region=cr.coverage, region_resolution=resolution,
+        plot_prev_points(prevs, show_mean=True, show_legend=False, region=cr, region_resolution=resolution,
+                         color='blue',
                          save_path=f'./plots/simplex_{crname}_alpha{alpha_str}_res{resolution}.png')
 

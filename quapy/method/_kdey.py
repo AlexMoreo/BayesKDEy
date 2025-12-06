@@ -9,27 +9,13 @@ import quapy.functional as F
 from sklearn.metrics.pairwise import rbf_kernel
 
 
-# class KDE(KernelDensity):
-#
-#     KERNELS = ['gaussian', 'aitchison']
-#
-#     def __init__(self, bandwidth, kernel):
-#         assert kernel in KDE.KERNELS, f'unknown {kernel=}'
-#         self.bandwidth = bandwidth
-#         self.kernel = kernel
-#
-#     def
-
-
-
-
 class KDEBase:
     """
     Common ancestor for KDE-based methods. Implements some common routines.
     """
 
     BANDWIDTH_METHOD = ['scott', 'silverman']
-    KERNELS = ['gaussian', 'aitchison']
+    KERNELS = ['gaussian', 'aitchison', 'ilr']
 
 
     @classmethod
@@ -59,18 +45,6 @@ class KDEBase:
         assert kernel in KDEBase.KERNELS, f'unknown {kernel=}'
         return kernel
 
-    @classmethod
-    def clr_transform(cls, P, eps=1e-7):
-        """
-        Centered-Log Ratio (CLR) transform.
-        P: array (n_samples, n_classes), every row is a point in the probability simplex
-        eps: smoothing, to avoid log(0)
-        """
-        X_safe = np.clip(P, eps, None)
-        X_safe /= X_safe.sum(axis=1, keepdims=True)  # renormalize
-        gm = np.exp(np.mean(np.log(X_safe), axis=1, keepdims=True))
-        return np.log(X_safe / gm)
-
     def get_kde_function(self, X, bandwidth, kernel):
         """
         Wraps the KDE function from scikit-learn.
@@ -81,7 +55,9 @@ class KDEBase:
         :return: a scikit-learn's KernelDensity object
         """
         if kernel == 'aitchison':
-            X = KDEBase.clr_transform(X)
+            X = self.clr_transform(X)
+        elif kernel == 'ilr':
+            X = self.ilr_transform(X)
 
         return KernelDensity(bandwidth=bandwidth).fit(X)
 
@@ -96,7 +72,9 @@ class KDEBase:
         :return: np.ndarray with the densities
         """
         if kernel == 'aitchison':
-            X = KDEBase.clr_transform(X)
+            X = self.clr_transform(X)
+        elif kernel == 'ilr':
+            X = self.ilr_transform(X)
 
         return np.exp(kde.score_samples(X))
 
@@ -117,11 +95,18 @@ class KDEBase:
             if selX.size==0:
                 selX = [F.uniform_prevalence(len(classes))]
 
-            # if kernel == 'aitchison':
-            # this is already done within get_kde_function
-            #     selX = KDEBase.clr_transform(selX)
             class_cond_X.append(selX)
         return [self.get_kde_function(X_cond_yi, bandwidth, kernel) for X_cond_yi in class_cond_X]
+
+    def clr_transform(self, X):
+        if not hasattr(self, 'clr'):
+            self.clr = F.CLRtransformation()
+        return self.clr(X)
+
+    def ilr_transform(self, X):
+        if not hasattr(self, 'ilr'):
+            self.ilr = F.ILRtransformation()
+        return self.ilr(X)
 
 
 class KDEyML(AggregativeSoftQuantifier, KDEBase):

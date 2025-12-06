@@ -5,13 +5,14 @@ from sklearn.metrics import confusion_matrix
 
 import quapy as qp
 import quapy.functional as F
+from functional import CompositionalTransformation, CLRtransformation, ILRtransformation
 from quapy.method import _bayesian
 from quapy.data import LabelledCollection
 from quapy.method.aggregative import AggregativeQuantifier, AggregativeCrispQuantifier, AggregativeSoftQuantifier, BinaryAggregativeQuantifier
 from scipy.stats import chi2
 from sklearn.utils import resample
 from abc import ABC, abstractmethod
-from scipy.special import softmax, factorial
+from scipy.special import factorial
 import copy
 from functools import lru_cache
 from tqdm import tqdm
@@ -216,98 +217,6 @@ def within_ellipse_prop(values, mean, prec_matrix, chi2_critical):
         return float(within_ellipse[0])
     else:
         return float(np.mean(within_ellipse))
-
-
-class CompositionalTransformation(ABC):
-    """
-    Abstract class of transformations from compositional data.
-    Basically, callable functions with an "inverse" function.
-    """
-    @abstractmethod
-    def __call__(self, X): ...
-
-    @abstractmethod
-    def inverse(self, Z): ...
-
-    EPSILON=1e-6
-
-
-
-class CLRtransformation(CompositionalTransformation):
-    """
-    Centered log-ratio (CLR), from compositional analysis
-    """
-    def __call__(self, X):
-        """
-        Applies the CLR function to X thus mapping the instances, which are contained in `\\mathcal{R}^{n}` but
-        actually lie on a `\\mathcal{R}^{n-1}` simplex, onto an unrestricted space in :math:`\\mathcal{R}^{n}`
-
-        :param X: np.ndarray of (n_instances, n_dimensions) to be transformed
-        :param epsilon: small float for prevalence smoothing
-        :return: np.ndarray of (n_instances, n_dimensions), the CLR-transformed points
-        """
-        X = np.asarray(X)
-        X = qp.error.smooth(X, self.EPSILON)
-        G = np.exp(np.mean(np.log(X), axis=-1, keepdims=True))  # geometric mean
-        return np.log(X / G)
-
-    def inverse(self, Z):
-        """
-        Inverse function. However, clr.inverse(clr(X)) does not exactly coincide with X due to smoothing.
-
-        :param Z: np.ndarray of (n_instances, n_dimensions) to be transformed
-        :return: np.ndarray of (n_instances, n_dimensions), the CLR-transformed points
-        """
-        return softmax(Z, axis=-1)
-
-
-class ILRtransformation(CompositionalTransformation):
-    """
-    Isometric log-ratio (ILR), from compositional analysis
-    """
-    def __call__(self, X):
-        X = np.asarray(X)
-        X = qp.error.smooth(X, self.EPSILON)
-        k = X.shape[-1]
-        V = self.get_V(k)  # (k-1, k)
-        logp = np.log(X)
-        return logp @ V.T
-
-    def inverse(self, Z):
-        Z = np.asarray(Z)
-        # get dimension
-        k_minus_1 = Z.shape[-1]
-        k = k_minus_1 + 1
-        V = self.get_V(k)  # (k-1, k)
-        logp = Z @ V
-        p = np.exp(logp)
-        p = p / np.sum(p, axis=-1, keepdims=True)
-        return p
-
-    @lru_cache(maxsize=None)
-    def get_V(self, k):
-        def helmert_matrix(k):
-            """
-            Returns the (k x k) Helmert matrix.
-            """
-            H = np.zeros((k, k))
-            for i in range(1, k):
-                H[i, :i] = 1
-                H[i, i] = -(i)
-                H[i] = H[i] / np.sqrt(i * (i + 1))
-            # row 0 stays zeros; will be discarded
-            return H
-
-        def ilr_basis(k):
-            """
-            Constructs an orthonormal ILR basis using the Helmert submatrix.
-            Output shape: (k-1, k)
-            """
-            H = helmert_matrix(k)
-            V = H[1:, :]  # remove first row of zeros
-            return V
-
-        return ilr_basis(k)
 
 
 class ConfidenceEllipseSimplex(ConfidenceRegionABC):
