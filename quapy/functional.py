@@ -697,7 +697,7 @@ class CLRtransformation(CompositionalTransformation):
         :param Z: np.ndarray of (n_instances, n_dimensions) to be transformed
         :return: np.ndarray of (n_instances, n_dimensions), the CLR-transformed points
         """
-        return softmax(Z, axis=-1)
+        return scipy.special.softmax(Z, axis=-1)
 
 
 class ILRtransformation(CompositionalTransformation):
