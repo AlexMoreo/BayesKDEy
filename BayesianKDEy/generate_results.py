@@ -7,8 +7,9 @@ import pandas as pd
 from glob import glob
 from pathlib import Path
 import quapy as qp
-from method.confidence import ConfidenceIntervals
-from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR
+from error import dist_aitchison
+from quapy.method.confidence import ConfidenceIntervals
+from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
 
 pd.set_option('display.max_columns', None)
 pd.set_option('display.width', 2000)
@@ -16,6 +17,17 @@ pd.set_option('display.max_rows', None)
 pd.set_option("display.expand_frame_repr", False)
 pd.set_option("display.precision", 4)
 pd.set_option("display.float_format", "{:.4f}".format)
+
+
+def region_score(true_prev, region: ConfidenceRegionABC):
+    amp = region.montecarlo_proportion(50_000)
+    if true_prev in region:
+        cost = 0
+    else:
+        scale_cost = 1/region.alpha
+        cost = scale_cost * dist_aitchison(true_prev, region.closest_point_in_region(true_prev))
+    return amp + cost
+
 
 
 def compute_coverage_amplitude(region_constructor, **kwargs):
@@ -62,19 +74,24 @@ def update_pickle_with_region(report, file, conf_name, conf_region_class, **kwar
 
         update_pickle(report, file, update_fields)
 
+methods = None  # show all methods
+# methods = ['BayesianACC', 'BayesianKDEy']
 
-for setup in ['multiclass', 'binary']:
+for setup in ['multiclass']:
     path = f'./results/{setup}/*.pkl'
     table = defaultdict(list)
     for file in tqdm(glob(path), desc='processing results', total=len(glob(path))):
         file = Path(file)
         dataset, method = file.name.replace('.pkl', '').split('__')
+        if methods is not None and method not in methods:
+            continue
         report = pickle.load(open(file, 'rb'))
         results = report['results']
         n_samples = len(results['ae'])
         table['method'].extend([method.replace('Bayesian','Ba').replace('Bootstrap', 'Bo')] * n_samples)
         table['dataset'].extend([dataset] * n_samples)
         table['ae'].extend(results['ae'])
+        table['rae'].extend(results['rae'])
         # table['c-CI'].extend(results['coverage'])
         # table['a-CI'].extend(results['amplitude'])
 
@@ -96,6 +113,14 @@ for setup in ['multiclass', 'binary']:
         table['c-ILR'].extend(report['coverage-ILR'])
         table['a-ILR'].extend(report['amplitude-ILR'])
 
+        table['aitch'].extend(qp.error.dist_aitchison(results['true-prevs'], results['point-estim']))
+        # table['aitch-well'].extend(qp.error.dist_aitchison(results['true-prevs'], [ConfidenceEllipseILR(samples).mean_ for samples in results['samples']]))
+        # table['aitch'].extend()
+        table['reg-score-ILR'].extend(
+            [region_score(true_prev, ConfidenceEllipseILR(samples)) for true_prev, samples in zip(results['true-prevs'], results['samples'])]
+        )
+
+
 
     df = pd.DataFrame(table)
 
@@ -111,16 +136,30 @@ for setup in ['multiclass', 'binary']:
         tr_size[dataset] = len(data.training)
 
     # remove datasets with more than max_classes classes
-    max_classes = 30
-    for data_name, n in n_classes.items():
-        if n > max_classes:
-            df = df[df["dataset"] != data_name]
+    # max_classes = 30
+    # min_train   = 1000
+    # for data_name, n in n_classes.items():
+    #     if n > max_classes:
+    #         df = df[df["dataset"] != data_name]
+    # for data_name, n in tr_size.items():
+    #     if n < min_train:
+    #         df = df[df["dataset"] != data_name]
 
-    for region in ['CI', 'CE', 'CLR', 'ILR']:
+    for region in ['ILR']: # , 'CI', 'CE', 'CLR', 'ILR']:
         if setup == 'binary' and region=='ILR':
             continue
+        # pv = pd.pivot_table(
+        #     df, index='dataset', columns='method', values=['ae', f'c-{region}', f'a-{region}'], margins=True
+        # )
         pv = pd.pivot_table(
-            df, index='dataset', columns='method', values=['ae', f'c-{region}', f'a-{region}'], margins=True
+            df, index='dataset', columns='method', values=[
+                #f'w-{region}',
+                # 'ae',
+                # 'rae',
+                # f'aitch',
+                # f'aitch-well'
+                'reg-score-ILR',
+            ], margins=True
         )
         pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
         pv['tr_size'] = pv.index.map(tr_size).astype('Int64')

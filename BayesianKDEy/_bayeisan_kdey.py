@@ -9,7 +9,7 @@ from quapy.functional import CLRtransformation, ILRtransformation
 from quapy.method.aggregative import AggregativeSoftQuantifier
 from tqdm import tqdm
 import quapy.functional as F
-import emcee
+#import emcee
 
 
 
