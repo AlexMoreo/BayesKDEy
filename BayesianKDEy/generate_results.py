@@ -66,16 +66,21 @@ def update_pickle_with_region(report, file, conf_name, conf_region_class, **kwar
     if f'coverage-{conf_name}' not in report:
         covs, amps, winkler = compute_coverage_amplitude(conf_region_class, **kwargs)
 
+        # amperr (lower is better) counts the amplitude when the true vale was covered, or 1 (max amplitude) otherwise
+        amperrs = [amp if cov == 1.0 else 1. for amp, cov in zip(amps, covs)]
+
         update_fields = {
             f'coverage-{conf_name}': covs,
             f'amplitude-{conf_name}': amps,
-            f'winkler-{conf_name}': winkler
+            f'winkler-{conf_name}': winkler,
+            f'amperr-{conf_name}': amperrs,
         }
 
         update_pickle(report, file, update_fields)
 
-methods = None  # show all methods
-# methods = ['BayesianACC', 'BayesianKDEy']
+
+# methods = None  # show all methods
+methods = ['BayesianACC', 'BayesianKDEy', 'BaKDE-emcee', 'BaKDE-numpyro']
 
 for setup in ['multiclass']:
     path = f'./results/{setup}/*.pkl'
@@ -103,22 +108,26 @@ for setup in ['multiclass']:
         table['c-CI'].extend(report['coverage-CI'])
         table['a-CI'].extend(report['amplitude-CI'])
         table['w-CI'].extend(report['winkler-CI'])
+        table['amperr-CI'].extend(report['amperr-CI'])
 
         table['c-CE'].extend(report['coverage-CE'])
         table['a-CE'].extend(report['amplitude-CE'])
+        table['amperr-CE'].extend(report['amperr-CE'])
 
         table['c-CLR'].extend(report['coverage-CLR'])
         table['a-CLR'].extend(report['amplitude-CLR'])
+        table['amperr-CLR'].extend(report['amperr-CLR'])
 
         table['c-ILR'].extend(report['coverage-ILR'])
         table['a-ILR'].extend(report['amplitude-ILR'])
+        table['amperr-ILR'].extend(report['amperr-ILR'])
 
         table['aitch'].extend(qp.error.dist_aitchison(results['true-prevs'], results['point-estim']))
         # table['aitch-well'].extend(qp.error.dist_aitchison(results['true-prevs'], [ConfidenceEllipseILR(samples).mean_ for samples in results['samples']]))
         # table['aitch'].extend()
-        table['reg-score-ILR'].extend(
-            [region_score(true_prev, ConfidenceEllipseILR(samples)) for true_prev, samples in zip(results['true-prevs'], results['samples'])]
-        )
+        # table['reg-score-ILR'].extend(
+        #     [region_score(true_prev, ConfidenceEllipseILR(samples)) for true_prev, samples in zip(results['true-prevs'], results['samples'])]
+        # )
 
 
 
@@ -145,7 +154,7 @@ for setup in ['multiclass']:
     #     if n < min_train:
     #         df = df[df["dataset"] != data_name]
 
-    for region in ['ILR']: # , 'CI', 'CE', 'CLR', 'ILR']:
+    for region in ['CI', 'CE', 'CLR', 'ILR']:
         if setup == 'binary' and region=='ILR':
             continue
         # pv = pd.pivot_table(
@@ -153,12 +162,15 @@ for setup in ['multiclass']:
         # )
         pv = pd.pivot_table(
             df, index='dataset', columns='method', values=[
+                f'amperr-{region}',
+                f'a-{region}',
+                f'c-{region}',
                 #f'w-{region}',
-                # 'ae',
+                'ae',
                 # 'rae',
                 # f'aitch',
                 # f'aitch-well'
-                'reg-score-ILR',
+                # 'reg-score-ILR',
             ], margins=True
         )
         pv['n_classes'] = pv.index.map(n_classes).astype('Int64')

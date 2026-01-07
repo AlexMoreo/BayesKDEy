@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from numpy.ma.core import shape
 from sklearn.base import BaseEstimator
 import numpy as np
@@ -5,12 +7,18 @@ import numpy as np
 import quapy.util
 from quapy.method._kdey import KDEBase
 from quapy.method.confidence import WithConfidenceABC, ConfidenceRegionABC
-from quapy.functional import CLRtransformation, ILRtransformation
+from quapy.functional import CLRtransformation
 from quapy.method.aggregative import AggregativeSoftQuantifier
 from tqdm import tqdm
 import quapy.functional as F
-#import emcee
+import emcee
 
+
+import jax
+import jax.numpy as jnp
+import numpyro
+import numpyro.distributions as dist
+from numpyro.infer import MCMC, NUTS
 
 
 class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
@@ -49,6 +57,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                  explore='simplex',
                  step_size=0.05,
                  temperature=1.,
+                 engine='numpyro',
                  verbose: bool = False):
 
         if num_warmup <= 0:
@@ -58,6 +67,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         assert explore in ['simplex', 'clr', 'ilr'], \
             f'unexpected value for param {explore=}; valid ones are "simplex", "clr", and "ilr"'
         assert temperature>0., f'temperature must be >0'
+        assert engine in ['rw-mh', 'emcee', 'numpyro']
 
         super().__init__(classifier, fit_classifier, val_split)
         self.bandwidth = KDEBase._check_bandwidth(bandwidth, kernel)
@@ -70,6 +80,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         self.explore = explore
         self.step_size = step_size
         self.temperature = temperature
+        self.engine = engine
         self.verbose = verbose
 
     def aggregation_fit(self, classif_predictions, labels):
@@ -77,8 +88,12 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         return self
 
     def aggregate(self, classif_predictions):
-        # self.prevalence_samples = self._bayesian_kde(classif_predictions, init=None, verbose=self.verbose)
-        self.prevalence_samples = self._bayesian_emcee(classif_predictions)
+        if self.engine == 'rw-mh':
+            self.prevalence_samples = self._bayesian_kde(classif_predictions, init=None, verbose=self.verbose)
+        elif self.engine == 'emcee':
+            self.prevalence_samples = self._bayesian_emcee(classif_predictions)
+        elif self.engine == 'numpyro':
+            self.prevalence_samples = self._bayesian_numpyro(classif_predictions)
         return self.prevalence_samples.mean(axis=0)
 
     def predict_conf(self, instances, confidence_level=None) -> (np.ndarray, ConfidenceRegionABC):
@@ -187,6 +202,8 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
     def _bayesian_emcee(self, X_probs):
         ndim = X_probs.shape[1]
         nwalkers = 32
+        if nwalkers < (ndim*2):
+            nwalkers = ndim * 2 + 1
 
         f = CLRtransformation()
 
@@ -198,6 +215,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
 
         kdes = self.mix_densities
         test_densities = np.asarray([self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes])
+        # test_densities_unconstrained = [f(t) for t in test_densities]
 
         # p0 = np.random.normal(nwalkers, ndim)
         p0 = F.uniform_prevalence_sampling(ndim, nwalkers)
@@ -211,5 +229,114 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         samples = f.inverse(samples)
         return samples
 
+    def _bayesian_numpyro(self, X_probs):
+        kdes = self.mix_densities
+        test_densities = np.asarray(
+            [self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes]
+        )
+
+        # move to jax
+        test_densities = jnp.array(test_densities)
+
+        kernel = NUTS(self._numpyro_model)
+        mcmc = MCMC(
+            kernel,
+            num_warmup=self.num_warmup,
+            num_samples=self.num_samples,
+            num_chains=1,
+            progress_bar=self.verbose,
+        )
+
+        rng_key = jax.random.PRNGKey(self.mcmc_seed)
+        mcmc.run(rng_key, test_densities)
+
+        samples_z = mcmc.get_samples()["z"]
+
+        # back to simplex
+        ilr = ILRtransformation(jax_mode=True)
+        samples_prev = np.asarray(ilr.inverse(np.asarray(samples_z)))
+
+        return samples_prev
+
+    def _numpyro_model(self, test_densities):
+        """
+        test_densities: shape (C, N)
+        """
+        C = test_densities.shape[0]
+        ilr = ILRtransformation(jax_mode=True)
+
+        # sample in unconstrained R^{C-1}
+        z = numpyro.sample(
+            "z",
+            dist.Normal(0.0, 1.0).expand([C - 1])
+        )
+
+        prev = ilr.inverse(z)  # simplex, shape (C,)
+
+        # likelihood
+        likelihoods = jnp.dot(prev, test_densities)
+        numpyro.factor(
+            "loglik",
+            (1.0 / self.temperature) * jnp.sum(jnp.log(likelihoods + 1e-10))
+        )
+
+
 def in_simplex(x):
     return np.all(x >= 0) and np.isclose(x.sum(), 1)
+
+
+
+
+class ILRtransformation(F.CompositionalTransformation):
+    def __init__(self, jax_mode=False):
+        self.jax_mode = jax_mode
+
+    def array(self, X):
+        if self.jax_mode:
+            return jnp.array(X)
+        else:
+            return np.asarray(X)
+
+    def __call__(self, X):
+        X = self.array(X)
+        X = quapy.error.smooth(X, self.EPSILON)
+        k = X.shape[-1]
+        V = self.array(self.get_V(k))
+        logp = jnp.log(X) if self.jax_mode else np.log(X)
+        return logp @ V.T
+
+    def inverse(self, Z):
+        Z = self.array(Z)
+        k_minus_1 = Z.shape[-1]
+        k = k_minus_1 + 1
+        V = self.array(self.get_V(k))
+        logp = Z @ V
+        p = jnp.exp(logp) if self.jax_mode else np.exp(logp)
+        p = p / jnp.sum(p, axis=-1, keepdims=True) if self.jax_mode else p / np.sum(p, axis=-1, keepdims=True)
+        return p
+
+    @lru_cache(maxsize=None)
+    def get_V(self, k):
+        def helmert_matrix(k):
+            """
+            Returns the (k x k) Helmert matrix.
+            """
+            H = np.zeros((k, k))
+            for i in range(1, k):
+                H[i, :i] = 1
+                H[i, i] = -(i)
+                H[i] = H[i] / np.sqrt(i * (i + 1))
+            # row 0 stays zeros; will be discarded
+            return H
+
+        def ilr_basis(k):
+            """
+            Constructs an orthonormal ILR basis using the Helmert submatrix.
+            Output shape: (k-1, k)
+            """
+            H = helmert_matrix(k)
+            V = H[1:, :]  # remove first row of zeros
+            return V
+
+        return ilr_basis(k)
+

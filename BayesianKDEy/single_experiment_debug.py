@@ -68,8 +68,8 @@ if __name__ == '__main__':
 
     setup = multiclass
     # data_name = 'isolet'
-    # data_name = 'cmc'
-    data_name = 'abalone'
+    data_name = 'academic-success'
+    # data_name = 'abalone'
 
     qp.environ['SAMPLE_SIZE'] = setup['sample_size']
     print(f'dataset={data_name}')
