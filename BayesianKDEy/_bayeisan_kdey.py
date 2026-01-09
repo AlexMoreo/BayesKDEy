@@ -66,7 +66,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
             raise ValueError(f'parameter {num_samples=} must be a positive integer')
         assert explore in ['simplex', 'clr', 'ilr'], \
             f'unexpected value for param {explore=}; valid ones are "simplex", "clr", and "ilr"'
-        assert temperature>0., f'temperature must be >0'
+        # assert temperature>0., f'temperature must be >0'
         assert engine in ['rw-mh', 'emcee', 'numpyro']
 
         super().__init__(classifier, fit_classifier, val_split)

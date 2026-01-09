@@ -1,4 +1,5 @@
 import os
+import pickle
 import warnings
 from os.path import join
 from pathlib import Path
@@ -27,7 +28,7 @@ from scipy.stats import dirichlet
 from collections import defaultdict
 from time import time
 from sklearn.base import clone, BaseEstimator
-
+from temperature_calibration import temp_calibration
 
 def methods():
     """
@@ -50,7 +51,8 @@ def methods():
     # for T in [10, 20, 50, 100., 500]:
     #     yield f'BaKDE-CLR-T{T}', KDEyCLR(LR()), kdey_hyper_clr, lambda hyper: BayesianKDEy(kernel='aitchison', explore='ilr', mcmc_seed=0, temperature=T, num_warmup=3000, num_samples=1000, step_size=.1, **hyper),
 
-    yield f'BaKDE-emcee', KDEyML(LR()), kdey_hyper, lambda hyper: BayesianKDEy(mcmc_seed=0, num_warmup=100, num_samples=100, step_size=.1, **hyper),
+    # yield f'BaKDE-emcee', KDEyML(LR()), kdey_hyper, lambda hyper: BayesianKDEy(mcmc_seed=0, num_warmup=100, num_samples=100, step_size=.1, **hyper),
+    yield f'BaKDE-numpyro', KDEyML(LR()), kdey_hyper, lambda hyper: BayesianKDEy(mcmc_seed=0, engine='numpyro', **hyper)
 
 
 
@@ -68,8 +70,8 @@ if __name__ == '__main__':
 
     setup = multiclass
     # data_name = 'isolet'
-    data_name = 'academic-success'
-    # data_name = 'abalone'
+    # data_name = 'academic-success'
+    data_name = 'poker_hand'
 
     qp.environ['SAMPLE_SIZE'] = setup['sample_size']
     print(f'dataset={data_name}')
@@ -86,6 +88,11 @@ if __name__ == '__main__':
               f'coverage={report["results"]["coverage"].mean():.5f}, '
               f'amplitude={report["results"]["amplitude"].mean():.5f}, ')
 
+        # best_hyperparams = pickle.load(open(hyper_path, 'rb'))
+        # method = withconf_constructor(best_hyperparams)
+        #
+        # train, val = data.training.split_stratified(train_prop=0.6, random_state=0)
+        # temp_calibration(method, train, val, amplitude_threshold=0.1475, temp_grid=[2., 10., 100., 1000.])#temp_grid=[1., 1.25, 1.5, 1.75, 2.])
 
 
 

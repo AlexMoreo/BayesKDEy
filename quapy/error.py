@@ -139,7 +139,8 @@ def sre(prevs_true, prevs_hat, prevs_train, eps=0.):
      :math:`\\mathcal{Y}` are the classes of interest
     :param prevs_true: array-like, true prevalence values
     :param prevs_hat: array-like, estimated prevalence values
-    :param prevs_train: array-like, training prevalence values
+    :param prevs_train: array-like with the training prevalence values, or a single prevalence vector when
+        all the prevs_true and prevs_hat are computed on the same training set.
     :param eps: float, for smoothing the prevalence values. It is 0 by default (no smoothing), meaning the
         training prevalence is expected to be >0 everywhere.
     :return: the squared ratio error
@@ -149,6 +150,8 @@ def sre(prevs_true, prevs_hat, prevs_train, eps=0.):
     prevs_train = np.asarray(prevs_train)
     assert prevs_true.shape == prevs_hat.shape, f'wrong shape {prevs_true.shape=} vs {prevs_hat.shape=}'
     assert prevs_true.shape[-1]==prevs_train.shape[-1], 'wrong shape for training prevalence'
+    if prevs_true.ndim == 2 and prevs_train.ndim == 1:
+        prevs_train = np.tile(prevs_train, reps=(prevs_true.shape[0], 1))
     if eps>0:
         prevs_true = smooth(prevs_true, eps)
         prevs_hat = smooth(prevs_hat, eps)
@@ -157,12 +160,13 @@ def sre(prevs_true, prevs_hat, prevs_train, eps=0.):
     N = prevs_true.shape[-1]
     w = prevs_true / prevs_train
     w_hat = prevs_hat / prevs_train
-    return (1./N) * (w - w_hat)**2.
+    return (1./N) * np.sum((w - w_hat)**2., axis=-1)
 
 
 def msre(prevs_true, prevs_hat, prevs_train, eps=0.):
     """
-    Returns the mean across all experiments. See :function:`sre`.
+    Returns the mean :function:`sre` across all experiments.
+
     :param prevs_true: array-like, true prevalence values of shape (n_experiments, n_classes,) or (n_classes,)
     :param prevs_hat: array-like, estimated prevalence values of shape equal to prevs_true
     :param prevs_train: array-like, training prevalence values of  (n_experiments, n_classes,) or (n_classes,)

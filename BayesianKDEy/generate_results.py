@@ -80,7 +80,30 @@ def update_pickle_with_region(report, file, conf_name, conf_region_class, **kwar
 
 
 # methods = None  # show all methods
-methods = ['BayesianACC', 'BayesianKDEy', 'BaKDE-emcee', 'BaKDE-numpyro']
+methods = ['BayesianACC', #'BayesianKDEy',
+           #'BaKDE-emcee',
+           # 'BaKDE-numpyro',
+           # 'BaKDE-numpyro-T2',
+           # 'BaKDE-numpyro-T10',
+           # 'BaKDE-numpyro-T*',
+           # 'BaKDE-Ait-numpyro',
+           'BaKDE-Ait-numpyro-T*',
+           # 'BaKDE-Ait-numpyro-T*ILR',
+           'BootstrapACC',
+           'BootstrapHDy',
+           'BootstrapKDEy'
+           ]
+
+def nicer(name:str):
+    replacements = {
+        'Bayesian': 'Ba',
+        'Bootstrap': 'Bo',
+        'numpyro': 'ro',
+        'emcee': 'emc',
+    }
+    for k, v in replacements.items():
+        name = name.replace(k,v)
+    return name
 
 for setup in ['multiclass']:
     path = f'./results/{setup}/*.pkl'
@@ -93,7 +116,7 @@ for setup in ['multiclass']:
         report = pickle.load(open(file, 'rb'))
         results = report['results']
         n_samples = len(results['ae'])
-        table['method'].extend([method.replace('Bayesian','Ba').replace('Bootstrap', 'Bo')] * n_samples)
+        table['method'].extend([nicer(method)] * n_samples)
         table['dataset'].extend([dataset] * n_samples)
         table['ae'].extend(results['ae'])
         table['rae'].extend(results['rae'])
@@ -101,28 +124,29 @@ for setup in ['multiclass']:
         # table['a-CI'].extend(results['amplitude'])
 
         update_pickle_with_region(report, file, conf_name='CI', conf_region_class=ConfidenceIntervals, bonferroni_correction=True)
-        update_pickle_with_region(report, file, conf_name='CE', conf_region_class=ConfidenceEllipseSimplex)
-        update_pickle_with_region(report, file, conf_name='CLR', conf_region_class=ConfidenceEllipseCLR)
-        update_pickle_with_region(report, file, conf_name='ILR', conf_region_class=ConfidenceEllipseILR)
+        # update_pickle_with_region(report, file, conf_name='CE', conf_region_class=ConfidenceEllipseSimplex)
+        # update_pickle_with_region(report, file, conf_name='CLR', conf_region_class=ConfidenceEllipseCLR)
+        # update_pickle_with_region(report, file, conf_name='ILR', conf_region_class=ConfidenceEllipseILR)
 
         table['c-CI'].extend(report['coverage-CI'])
         table['a-CI'].extend(report['amplitude-CI'])
         table['w-CI'].extend(report['winkler-CI'])
         table['amperr-CI'].extend(report['amperr-CI'])
 
-        table['c-CE'].extend(report['coverage-CE'])
-        table['a-CE'].extend(report['amplitude-CE'])
-        table['amperr-CE'].extend(report['amperr-CE'])
+        # table['c-CE'].extend(report['coverage-CE'])
+        # table['a-CE'].extend(report['amplitude-CE'])
+        # table['amperr-CE'].extend(report['amperr-CE'])
 
-        table['c-CLR'].extend(report['coverage-CLR'])
-        table['a-CLR'].extend(report['amplitude-CLR'])
-        table['amperr-CLR'].extend(report['amperr-CLR'])
+        # table['c-CLR'].extend(report['coverage-CLR'])
+        # table['a-CLR'].extend(report['amplitude-CLR'])
+        # table['amperr-CLR'].extend(report['amperr-CLR'])
 
-        table['c-ILR'].extend(report['coverage-ILR'])
-        table['a-ILR'].extend(report['amplitude-ILR'])
-        table['amperr-ILR'].extend(report['amperr-ILR'])
+        # table['c-ILR'].extend(report['coverage-ILR'])
+        # table['a-ILR'].extend(report['amplitude-ILR'])
+        # table['amperr-ILR'].extend(report['amperr-ILR'])
 
         table['aitch'].extend(qp.error.dist_aitchison(results['true-prevs'], results['point-estim']))
+        table['SRE'].extend(qp.error.sre(results['true-prevs'], results['point-estim'], report['train-prev'], eps=0.001))
         # table['aitch-well'].extend(qp.error.dist_aitchison(results['true-prevs'], [ConfidenceEllipseILR(samples).mean_ for samples in results['samples']]))
         # table['aitch'].extend()
         # table['reg-score-ILR'].extend(
@@ -145,16 +169,20 @@ for setup in ['multiclass']:
         tr_size[dataset] = len(data.training)
 
     # remove datasets with more than max_classes classes
-    # max_classes = 30
-    # min_train   = 1000
-    # for data_name, n in n_classes.items():
-    #     if n > max_classes:
-    #         df = df[df["dataset"] != data_name]
-    # for data_name, n in tr_size.items():
-    #     if n < min_train:
-    #         df = df[df["dataset"] != data_name]
+    max_classes = 25
+    min_train   = 500
+    ignore_datasets = ['poker_hand', 'hcv']
+    for data_name, n in n_classes.items():
+        if n > max_classes:
+            df = df[df["dataset"] != data_name]
+    for data_name, n in tr_size.items():
+        if n < min_train:
+            df = df[df["dataset"] != data_name]
+    for data_name, n in tr_size.items():
+        if data_name in ignore_datasets:
+            df = df[df["dataset"] != data_name]
 
-    for region in ['CI', 'CE', 'CLR', 'ILR']:
+    for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
         if setup == 'binary' and region=='ILR':
             continue
         # pv = pd.pivot_table(
@@ -162,11 +190,12 @@ for setup in ['multiclass']:
         # )
         pv = pd.pivot_table(
             df, index='dataset', columns='method', values=[
-                f'amperr-{region}',
+                # f'amperr-{region}',
                 f'a-{region}',
                 f'c-{region}',
-                #f'w-{region}',
+                # f'w-{region}',
                 'ae',
+                'SRE',
                 # 'rae',
                 # f'aitch',
                 # f'aitch-well'
