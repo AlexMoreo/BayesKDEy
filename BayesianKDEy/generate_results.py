@@ -7,6 +7,7 @@ import pandas as pd
 from glob import glob
 from pathlib import Path
 import quapy as qp
+from BayesianKDEy.full_experiments import fetch_UCI_multiclass, fetch_UCI_binary
 from error import dist_aitchison
 from quapy.method.confidence import ConfidenceIntervals
 from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
@@ -87,11 +88,12 @@ methods = ['BayesianACC', #'BayesianKDEy',
            # 'BaKDE-numpyro-T10',
            # 'BaKDE-numpyro-T*',
            # 'BaKDE-Ait-numpyro',
-           'BaKDE-Ait-numpyro-T*',
-           # 'BaKDE-Ait-numpyro-T*ILR',
+           # 'BaKDE-Ait-numpyro-T*',
+           'BaKDE-Ait-numpyro-T*-U',
            'BootstrapACC',
            'BootstrapHDy',
-           'BootstrapKDEy'
+           'BootstrapKDEy',
+           'BootstrapEMQ'
            ]
 
 def nicer(name:str):
@@ -161,8 +163,8 @@ for setup in ['multiclass']:
     tr_size   = {}
     for dataset in df['dataset'].unique():
         fetch_fn = {
-            'binary': qp.datasets.fetch_UCIBinaryDataset,
-            'multiclass': qp.datasets.fetch_UCIMulticlassDataset
+            'binary': fetch_UCI_binary,
+            'multiclass': fetch_UCI_multiclass
         }[setup]
         data = fetch_fn(dataset)
         n_classes[dataset] = data.n_classes
