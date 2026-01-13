@@ -42,6 +42,8 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
     :param region: string, set to `intervals` for constructing confidence intervals (default), or to
         `ellipse` for constructing an ellipse in the probability simplex, or to `ellipse-clr` for
         constructing an ellipse in the Centered-Log Ratio (CLR) unconstrained space.
+    :param prior: an array-list with the alpha parameters of a Dirichlet prior, or the string 'uniform'
+        for a uniform, uninformative prior (default)
     :param verbose: bool, whether to display progress bar
     """
     def __init__(self,
@@ -249,7 +251,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         test_densities = jnp.array(test_densities)
         n_classes = X_probs.shape[-1]
         if isinstance(self.prior, str) and self.prior == 'uniform':
-            alpha = [1.]*n_classes
+            alpha = [1.] * n_classes
         else:
             alpha = self.prior
 

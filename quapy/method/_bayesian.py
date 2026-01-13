@@ -33,7 +33,7 @@ P_TEST_C: str = "P_test(C)"
 P_C_COND_Y: str = "P(C|Y)"
 
 
-def model_bayesianCC(n_c_unlabeled: np.ndarray, n_y_and_c_labeled: np.ndarray) -> None:
+def model_bayesianCC(n_c_unlabeled: np.ndarray, n_y_and_c_labeled: np.ndarray, alpha: np.ndarray) -> None:
     """
     Defines a probabilistic model in `NumPyro <https://num.pyro.ai/>`_.
 
@@ -47,7 +47,7 @@ def model_bayesianCC(n_c_unlabeled: np.ndarray, n_y_and_c_labeled: np.ndarray) -
     K = len(n_c_unlabeled)
     L = len(n_y_labeled)
 
-    pi_ = numpyro.sample(P_TEST_Y, dist.Dirichlet(jnp.ones(L)))
+    pi_ = numpyro.sample(P_TEST_Y, dist.Dirichlet(jnp.asarray(alpha, dtype=jnp.float32)))
     p_c_cond_y = numpyro.sample(P_C_COND_Y, dist.Dirichlet(jnp.ones(K).repeat(L).reshape(L, K)))
 
     with numpyro.plate('plate', L):
@@ -57,13 +57,13 @@ def model_bayesianCC(n_c_unlabeled: np.ndarray, n_y_and_c_labeled: np.ndarray) -
     numpyro.sample('N_c', dist.Multinomial(jnp.sum(n_c_unlabeled), p_c), obs=n_c_unlabeled)
 
 
-
-def sample_posterior(
-    n_c_unlabeled: np.ndarray,
-    n_y_and_c_labeled: np.ndarray,
-    num_warmup: int,
-    num_samples: int,
-    seed: int = 0,
+def sample_posterior_bayesianCC(
+        n_c_unlabeled: np.ndarray,
+        n_y_and_c_labeled: np.ndarray,
+        num_warmup: int,
+        num_samples: int,
+        alpha: np.ndarray,
+        seed: int = 0,
 ) -> dict:
     """
     Samples from the Bayesian quantification model in NumPyro using the
@@ -75,9 +75,12 @@ def sample_posterior(
         with entry `(y, c)` being the number of instances labeled as class `y` and predicted as class `c`.
     :param num_warmup: the number of warmup steps.
     :param num_samples: the number of samples to draw.
+    :param alpha: a `np.ndarray` of shape `(n_classes,)` with the alpha parameters of the
+        Dirichlet prior
     :seed: the random seed.
     :return: a `dict` with the samples. The keys are the names of the latent variables.
     """
+
     mcmc = numpyro.infer.MCMC(
         numpyro.infer.NUTS(model_bayesianCC),
         num_warmup=num_warmup,
@@ -85,7 +88,7 @@ def sample_posterior(
         progress_bar=False
     )
     rng_key = jax.random.PRNGKey(seed)
-    mcmc.run(rng_key, n_c_unlabeled=n_c_unlabeled, n_y_and_c_labeled=n_y_and_c_labeled)
+    mcmc.run(rng_key, n_c_unlabeled=n_c_unlabeled, n_y_and_c_labeled=n_y_and_c_labeled, alpha=alpha)
     return mcmc.get_samples()
 
 
