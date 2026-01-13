@@ -405,7 +405,7 @@ if __name__ == '__main__':
 
     K = 3
     # alpha = [p] + [(1. - p) / (K - 1)] * (K - 1)
-    alpha = [0.095, 0.246, 0.658]
+    alpha = [0.095, 0.246, 0.658]  # connect-4
     alpha = np.array(alpha)
 
 

@@ -32,10 +32,13 @@ multiclass = {
     'fetch_fn': fetch_UCI_multiclass,
     'sample_size': 1000
 }
-multiclass['datasets'].remove('poker_hand')  # random performance
-multiclass['datasets'].remove('hcv')  # random performance
-multiclass['datasets'].remove('letter')  # many classes
-multiclass['datasets'].remove('isolet')  # many classes
+try:
+    multiclass['datasets'].remove('poker_hand')  # random performance
+    multiclass['datasets'].remove('hcv')  # random performance
+    multiclass['datasets'].remove('letter')  # many classes
+    multiclass['datasets'].remove('isolet')  # many classes
+except ValueError:
+    pass
 
 
 # utils

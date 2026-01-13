@@ -12,6 +12,7 @@ from quapy.method.aggregative import ACC, AggregativeQuantifier
 from sklearn.linear_model import LogisticRegression as LR
 from copy import deepcopy as cp
 from tqdm import tqdm
+from full_experiments import model_selection
 
 
 def select_imbalanced_datasets(top_m=5):
@@ -22,7 +23,6 @@ def select_imbalanced_datasets(top_m=5):
         balance = normalized_entropy(data_prev)
         datasets_prevs.append((data_name, balance))
     datasets_prevs.sort(key=lambda x: x[1])
-    print(datasets_prevs)
     data_selected = [data_name for data_name, balance in datasets_prevs[:top_m]]
     return data_selected
 
@@ -110,6 +110,7 @@ def experiment(dataset: Dataset, point_quantifier: AggregativeQuantifier, grid: 
 if __name__ == '__main__':
     result_dir = Path('./results/prior_effect')
     selected = select_imbalanced_datasets()
+    print(f'selected datasets={selected}')
     qp.environ['SAMPLE_SIZE'] = multiclass['sample_size']
     for data_name in selected:
         data = multiclass['fetch_fn'](data_name)
