@@ -22,13 +22,13 @@ def fetch_UCI_binary(data_name):
 # global configurations
 
 binary = {
-    'datasets': qp.datasets.UCI_BINARY_DATASETS,
+    'datasets': qp.datasets.UCI_BINARY_DATASETS.copy(),
     'fetch_fn': fetch_UCI_binary,
     'sample_size': 500
 }
 
 multiclass = {
-    'datasets': qp.datasets.UCI_MULTICLASS_DATASETS,
+    'datasets': qp.datasets.UCI_MULTICLASS_DATASETS.copy(),
     'fetch_fn': fetch_UCI_multiclass,
     'sample_size': 1000
 }
