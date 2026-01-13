@@ -1,48 +1,23 @@
-import os
-import warnings
-from os.path import join
 from pathlib import Path
 
-from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression as LR
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from copy import deepcopy as cp
 import quapy as qp
 from BayesianKDEy._bayeisan_kdey import BayesianKDEy
+from BayesianKDEy.commons import multiclass, experiment_path, KDEyCLR
 from BayesianKDEy.temperature_calibration import temp_calibration
 from build.lib.quapy.data import LabelledCollection
 from quapy.method.aggregative import DistributionMatchingY as DMy, AggregativeQuantifier, EMQ
-from quapy.method.base import BinaryQuantifier, BaseQuantifier
 from quapy.model_selection import GridSearchQ
 from quapy.data import Dataset
 # from BayesianKDEy.plot_simplex import plot_prev_points, plot_prev_points_matplot
-from quapy.method.confidence import ConfidenceIntervals, BayesianCC, PQ, WithConfidenceABC, AggregativeBootstrap
-from quapy.functional import strprev
+from quapy.method.confidence import BayesianCC, AggregativeBootstrap
 from quapy.method.aggregative import KDEyML, ACC
 from quapy.protocol import UPP
-import quapy.functional as F
 import numpy as np
 from tqdm import tqdm
-from scipy.stats import dirichlet
 from collections import defaultdict
 from time import time
-from sklearn.base import clone, BaseEstimator
-
-
-class KDEyCLR(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='aitchison'
-        )
-
-
-class KDEyILR(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='ilr'
-        )
 
 
 def methods():
@@ -160,32 +135,7 @@ def experiment(dataset: Dataset, point_quantifier: AggregativeQuantifier, method
         return report
 
 
-def experiment_path(dir:Path, dataset_name:str, method_name:str):
-    os.makedirs(dir, exist_ok=True)
-    return dir/f'{dataset_name}__{method_name}.pkl'
-
-
-def fetch_UCI_binary(data_name):
-    return qp.datasets.fetch_UCIBinaryDataset(data_name)
-
-
-def fetch_UCI_multiclass(data_name):
-    return qp.datasets.fetch_UCIMulticlassDataset(data_name, min_class_support=0.01)
-
-
 if __name__ == '__main__':
-
-    binary = {
-        'datasets': qp.datasets.UCI_BINARY_DATASETS,
-        'fetch_fn': fetch_UCI_binary,
-        'sample_size': 500
-    }
-
-    multiclass = {
-        'datasets': qp.datasets.UCI_MULTICLASS_DATASETS,
-        'fetch_fn': fetch_UCI_multiclass,
-        'sample_size': 1000
-    }
 
     result_dir = Path('./results')
 
@@ -200,15 +150,15 @@ if __name__ == '__main__':
             is_binary = data.n_classes==2
             result_subdir = result_dir / ('binary' if is_binary else 'multiclass')
             hyper_subdir  = result_dir / 'hyperparams' / ('binary' if is_binary else 'multiclass')
-            for method_name, method, hyper_params, withconf_constructor, method_scope in methods():
+            for method_name, surrogate_quant, hyper_params, withconf_constructor, method_scope in methods():
                 if method_scope == 'only_binary' and not is_binary:
                     continue
                 if method_scope == 'only_multiclass' and is_binary:
                     continue
                 result_path = experiment_path(result_subdir, data_name, method_name)
-                hyper_path  = experiment_path(hyper_subdir, data_name, method.__class__.__name__)
+                hyper_path  = experiment_path(hyper_subdir, data_name, surrogate_quant.__class__.__name__)
                 report = qp.util.pickled_resource(
-                    result_path, experiment, data, method, method_name, hyper_params, withconf_constructor, hyper_path
+                    result_path, experiment, data, surrogate_quant, method_name, hyper_params, withconf_constructor, hyper_path
                 )
                 print(f'dataset={data_name}, '
                       f'method={method_name}: '

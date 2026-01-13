@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import quapy as qp
 from BayesianKDEy._bayeisan_kdey import BayesianKDEy
-from BayesianKDEy.full_experiments import experiment_path
+from BayesianKDEy.commons import experiment_path
 from quapy.protocol import UPP
 import numpy as np
 from tqdm import tqdm

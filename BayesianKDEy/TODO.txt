@@ -21,3 +21,4 @@
 - consider W as a measure of quantification error (the current e.g., w-CI is the winkler...)
 - optimize also C and class_weight? [I don't think so, but could be done easily now]
 
+- remove wikis from repo

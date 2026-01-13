@@ -3,6 +3,7 @@ import unittest
 
 from sklearn.linear_model import LogisticRegression
 
+import BayesianKDEy.commons
 import quapy as qp
 from quapy.method.aggregative import ACC
 from quapy.method.meta import Ensemble
@@ -47,7 +48,7 @@ class TestMethods(unittest.TestCase):
             learner.fit(*dataset.training.Xy)
 
             for model in AGGREGATIVE_METHODS:
-                if not dataset.binary and model in BINARY_METHODS:
+                if not BayesianKDEy.commons.binary and model in BINARY_METHODS:
                     print(f'skipping the test of binary model {model.__name__} on multiclass dataset {dataset.name}')
                     continue
 
@@ -61,7 +62,7 @@ class TestMethods(unittest.TestCase):
         for dataset in TestMethods.datasets:
 
             for model in NON_AGGREGATIVE_METHODS:
-                if not dataset.binary and model in BINARY_METHODS:
+                if not BayesianKDEy.commons.binary and model in BINARY_METHODS:
                     print(f'skipping the test of binary model {model.__name__} on multiclass dataset {dataset.name}')
                     continue
 
@@ -76,7 +77,7 @@ class TestMethods(unittest.TestCase):
 
         base_quantifier = ACC(LogisticRegression())
         for dataset, policy in itertools.product(TestMethods.datasets, Ensemble.VALID_POLICIES):
-            if not dataset.binary and policy == 'ds':
+            if not BayesianKDEy.commons.binary and policy == 'ds':
                 print(f'skipping the test of binary policy ds on non-binary dataset {dataset}')
                 continue
 

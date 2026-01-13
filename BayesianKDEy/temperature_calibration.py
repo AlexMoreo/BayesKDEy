@@ -13,7 +13,7 @@ import copy
 def temp_calibration(method:WithConfidenceABC,
                      train:LabelledCollection,
                      val:LabelledCollection,
-                     temp_grid=[1, 1.5, 2],
+                     temp_grid=[.5, 1., 1.5, 2., 5., 10., 100.],
                      num_samples=100,
                      nominal_coverage=0.95,
                      amplitude_threshold='auto',

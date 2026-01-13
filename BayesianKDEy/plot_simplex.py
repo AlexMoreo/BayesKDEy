@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from scipy.stats import gaussian_kde
 
+from BayesianKDEy.commons import antagonistic_prevalence
 from method.confidence import (ConfidenceIntervals as CI,
                                ConfidenceEllipseSimplex as CE,
                                ConfidenceEllipseCLR as CLR,
@@ -302,6 +303,7 @@ def plot_simplex(
 
     plt.tight_layout()
     if save_path:
+        os.makedirs(Path(save_path).parent, exist_ok=True)
         plt.savefig(save_path)
     else:
         plt.show()
@@ -377,17 +379,17 @@ if __name__ == '__main__':
     #     ],
     #     save_path=f'./plots/prior_test/uniform.png'
     # )
-
-    alpha = [40, 10, 10]
-    train_prevs = np.random.dirichlet(alpha=alpha, size=n)
-    test_prevs = np.random.dirichlet(alpha=alpha, size=n)
-    plot_simplex(
-        point_layers=[
-            {"points": train_prevs, "label": "train", "style": train_style},
-            {"points": test_prevs, "label": "test", "style": test_style},
-        ],
-        save_path=f'./plots/prior_test/informative.png'
-    )
+    #
+    # alpha = [40, 10, 10]
+    # train_prevs = np.random.dirichlet(alpha=alpha, size=n)
+    # test_prevs = np.random.dirichlet(alpha=alpha, size=n)
+    # plot_simplex(
+    #     point_layers=[
+    #         {"points": train_prevs, "label": "train", "style": train_style},
+    #         {"points": test_prevs, "label": "test", "style": test_style},
+    #     ],
+    #     save_path=f'./plots/prior_test/informative.png'
+    # )
 
     # train_prevs = np.random.dirichlet(alpha=[8, 1, 1], size=n)
     # test_prevs = np.random.dirichlet(alpha=[1, 8, 1], size=n)
@@ -402,13 +404,16 @@ if __name__ == '__main__':
     p = 0.6
 
     K = 3
-    alpha = [p] + [(1. - p) / (K - 1)] * (K - 1)
+    # alpha = [p] + [(1. - p) / (K - 1)] * (K - 1)
+    alpha = [0.095, 0.246, 0.658]
     alpha = np.array(alpha)
 
-    for c in [100, 500, 1_000]:
-        alpha_c = alpha * c
-        train_prevs = np.random.dirichlet(alpha=alpha_c, size=n)
-        test_prevs = np.random.dirichlet(alpha=alpha_c[::-1], size=n)
+
+    for c in [50, 500, 5_000]:
+        alpha_tr = alpha * c
+        alpha_te = antagonistic_prevalence(alpha, strength=1) * c
+        train_prevs = np.random.dirichlet(alpha=alpha_tr, size=n)
+        test_prevs = np.random.dirichlet(alpha=alpha_te, size=n)
         plot_simplex(
             point_layers=[
                 {"points": train_prevs, "label": "train", "style": train_style},
