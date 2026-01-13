@@ -4,11 +4,17 @@
 - analyze across shift
 - add Bayesian EM:
     - https://github.com/ChangkunYe/MAPLS/blob/main/label_shift/mapls.py
-    - take this opportunity to add RLLS: https://github.com/ChangkunYe/MAPLS/blob/main/label_shift/rlls.py
+    - take this opportunity to add RLLS:
+        https://github.com/Angie-Liu/labelshift
+        https://github.com/ChangkunYe/MAPLS/blob/main/label_shift/rlls.py
 - add CIFAR10 and MNIST? Maybe consider also previously tested types of shift (tweak-one-out, etc.)? from RLLS paper
     - https://github.com/Angie-Liu/labelshift/tree/master
     - https://github.com/Angie-Liu/labelshift/blob/master/cifar10_for_labelshift.py
     - Note: MNIST is downloadable from https://archive.ics.uci.edu/dataset/683/mnist+database+of+handwritten+digits
+    - Seem to be some pretrained models in:
+        https://github.com/geifmany/cifar-vgg
+        https://github.com/EN10/KerasMNIST
+        https://github.com/tohinz/SVHN-Classifier
 - consider prior knowledge in experiments:
     - One scenario in which our prior is uninformative (i.e., uniform)
     - One scenario in which our prior is wrong (e.g., alpha-prior = (3,2,1), protocol-prior=(1,1,5))
