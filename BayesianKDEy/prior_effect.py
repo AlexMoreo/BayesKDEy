@@ -17,7 +17,7 @@ from full_experiments import model_selection
 from itertools import chain
 
 
-def select_imbalanced_datasets(top_m=5):
+def select_imbalanced_datasets(top_m=10):
     datasets_prevs = []
     # choose top-m imbalanced datasets
     for data_name in multiclass['datasets']:
@@ -107,7 +107,7 @@ def experiment(dataset: Dataset,
             run_test(test, alpha_test_informative, alpha_train, concentration, prior_type, bay_quant, train_prev, dataset_name, method_name, results)
 
             # informative prior
-            alpha_test_wrong = antagonistic_prevalence(train_prev, strength=0.5) * concentration
+            alpha_test_wrong = antagonistic_prevalence(train_prev, strength=0.25) * concentration
             prior_type = 'wrong'
             run_test(test, alpha_test_wrong, alpha_train, concentration, prior_type, bay_quant, train_prev, dataset_name, method_name, results)
 
@@ -267,7 +267,7 @@ def coverage_vs_amplitude_plot(df, save_path=None):
 
 if __name__ == '__main__':
     result_dir = Path('./results/prior_effect')
-    selected = select_imbalanced_datasets()
+    selected = select_imbalanced_datasets(10)
     print(f'selected datasets={selected}')
     qp.environ['SAMPLE_SIZE'] = multiclass['sample_size']
     reports = []

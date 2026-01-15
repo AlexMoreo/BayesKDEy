@@ -1,10 +1,7 @@
-from functools import lru_cache
-
-from numpy.ma.core import shape
 from sklearn.base import BaseEstimator
 import numpy as np
 
-import quapy.util
+from BayesianKDEy.commons import ILRtransformation, in_simplex
 from quapy.method._kdey import KDEBase
 from quapy.method.confidence import WithConfidenceABC, ConfidenceRegionABC
 from quapy.functional import CLRtransformation
@@ -95,7 +92,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         self.mix_densities = self.get_mixture_components(classif_predictions, labels, self.classes_, self.bandwidth, self.kernel)
         return self
 
-    def aggregate(self, classif_predictions):
+    def aggregate(self, classif_predictions: np.ndarray):
         if self.engine == 'rw-mh':
             if self.prior != 'uniform':
                 raise RuntimeError('prior is not yet implemented in rw-mh')
@@ -105,6 +102,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                 raise RuntimeError('prior is not yet implemented in emcee')
             self.prevalence_samples = self._bayesian_emcee(classif_predictions)
         elif self.engine == 'numpyro':
+            self.ilr = ILRtransformation(jax_mode=True)
             self.prevalence_samples = self._bayesian_numpyro(classif_predictions)
         return self.prevalence_samples.mean(axis=0)
 
@@ -247,8 +245,6 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
             [self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes]
         )
 
-        # move to jax
-        test_densities = jnp.array(test_densities)
         n_classes = X_probs.shape[-1]
         if isinstance(self.prior, str) and self.prior == 'uniform':
             alpha = [1.] * n_classes
@@ -270,8 +266,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         samples_z = mcmc.get_samples()["z"]
 
         # back to simplex
-        ilr = ILRtransformation(jax_mode=True)
-        samples_prev = np.asarray(ilr.inverse(np.asarray(samples_z)))
+        samples_prev = np.asarray(self.ilr.inverse(np.asarray(samples_z)))
 
         return samples_prev
 
@@ -280,7 +275,6 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         test_densities: shape (n_classes, n_instances,)
         """
         n_classes = test_densities.shape[0]
-        ilr = ILRtransformation(jax_mode=True)
 
         # sample in unconstrained R^(n_classes-1)
         z = numpyro.sample(
@@ -288,7 +282,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
             dist.Normal(0.0, 1.0).expand([n_classes - 1])
         )
 
-        prev = ilr.inverse(z)  # simplex, shape (n_classes,)
+        prev = self.ilr.inverse(z)  # simplex, shape (n_classes,)
 
         # prior
         if alpha is not None:
@@ -299,66 +293,10 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         # if alpha is None, then this corresponds to a weak logistic-normal prior
 
         # likelihood
+        test_densities = jnp.array(test_densities)
         likelihoods = jnp.dot(prev, test_densities)
         numpyro.factor(
             "loglik", (1.0 / self.temperature) * jnp.sum(jnp.log(likelihoods + 1e-10))
         )
 
-
-def in_simplex(x):
-    return np.all(x >= 0) and np.isclose(x.sum(), 1)
-
-
-class ILRtransformation(F.CompositionalTransformation):
-    def __init__(self, jax_mode=False):
-        self.jax_mode = jax_mode
-
-    def array(self, X):
-        if self.jax_mode:
-            return jnp.array(X)
-        else:
-            return np.asarray(X)
-
-    def __call__(self, X):
-        X = self.array(X)
-        X = quapy.error.smooth(X, self.EPSILON)
-        k = X.shape[-1]
-        V = self.array(self.get_V(k))
-        logp = jnp.log(X) if self.jax_mode else np.log(X)
-        return logp @ V.T
-
-    def inverse(self, Z):
-        Z = self.array(Z)
-        k_minus_1 = Z.shape[-1]
-        k = k_minus_1 + 1
-        V = self.array(self.get_V(k))
-        logp = Z @ V
-        p = jnp.exp(logp) if self.jax_mode else np.exp(logp)
-        p = p / jnp.sum(p, axis=-1, keepdims=True) if self.jax_mode else p / np.sum(p, axis=-1, keepdims=True)
-        return p
-
-    @lru_cache(maxsize=None)
-    def get_V(self, k):
-        def helmert_matrix(k):
-            """
-            Returns the (k x k) Helmert matrix.
-            """
-            H = np.zeros((k, k))
-            for i in range(1, k):
-                H[i, :i] = 1
-                H[i, i] = -(i)
-                H[i] = H[i] / np.sqrt(i * (i + 1))
-            # row 0 stays zeros; will be discarded
-            return H
-
-        def ilr_basis(k):
-            """
-            Constructs an orthonormal ILR basis using the Helmert submatrix.
-            Output shape: (k-1, k)
-            """
-            H = helmert_matrix(k)
-            V = H[1:, :]  # remove first row of zeros
-            return V
-
-        return ilr_basis(k)
 

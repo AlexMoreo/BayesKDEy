@@ -90,10 +90,15 @@ methods = ['BayesianACC', #'BayesianKDEy',
            # 'BaKDE-Ait-numpyro',
            # 'BaKDE-Ait-numpyro-T*',
            'BaKDE-Ait-numpyro-T*-U',
-           'BootstrapACC',
-           'BootstrapHDy',
-           'BootstrapKDEy',
-           'BootstrapEMQ'
+           'BayEMQ-U-Temp1-2',
+           'BayEMQ-U-Temp*',
+           # 'BayEMQ*2Temp1',
+           # 'BayEMQ*2Temp*'
+
+           # 'BootstrapACC',
+           # 'BootstrapHDy',
+           # 'BootstrapKDEy',
+           # 'BootstrapEMQ'
            ]
 
 def nicer(name:str):
@@ -193,7 +198,7 @@ for setup in ['multiclass']:
         pv = pd.pivot_table(
             df, index='dataset', columns='method', values=[
                 # f'amperr-{region}',
-                f'a-{region}',
+                # f'a-{region}',
                 f'c-{region}',
                 # f'w-{region}',
                 'ae',
