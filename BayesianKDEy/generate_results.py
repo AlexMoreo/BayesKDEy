@@ -7,10 +7,11 @@ import pandas as pd
 from glob import glob
 from pathlib import Path
 import quapy as qp
-from BayesianKDEy.commons import fetch_UCI_binary, fetch_UCI_multiclass
+from BayesianKDEy.commons import RESULT_DIR, UCIMulticlassHandler
 from error import dist_aitchison
 from quapy.method.confidence import ConfidenceIntervals
 from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
+import quapy.functional as F
 
 pd.set_option('display.max_columns', None)
 pd.set_option('display.width', 2000)
@@ -19,6 +20,31 @@ pd.set_option("display.expand_frame_repr", False)
 pd.set_option("display.precision", 4)
 pd.set_option("display.float_format", "{:.4f}".format)
 
+
+# methods = None  # show all methods
+methods = ['BayesianACC',
+           #'BayesianKDEy',
+           #'BaKDE-emcee',
+           # 'BaKDE-numpyro',
+           # 'BaKDE-numpyro-T2',
+           # 'BaKDE-numpyro-T10',
+           # 'BaKDE-numpyro-T*',
+           'BaKDE-Ait-numpyro',
+           'BaKDE-Ait-T*',
+           'BaKDE-Gau-numpyro',
+           'BaKDE-Gau-T*',
+           'BayEMQ-U-Temp1-2',
+           'BayEMQ-T*',
+           #'BayEMQ-NoInit',
+           #'BayEMQ-U-Temp*',
+           # 'BayEMQ*2Temp1',
+           # 'BayEMQ*2Temp*'
+
+           # 'BootstrapACC',
+           # 'BootstrapHDy',
+           # 'BootstrapKDEy',
+           # 'BootstrapEMQ'
+           ]
 
 def region_score(true_prev, region: ConfidenceRegionABC):
     amp = region.montecarlo_proportion(50_000)
@@ -80,26 +106,6 @@ def update_pickle_with_region(report, file, conf_name, conf_region_class, **kwar
         update_pickle(report, file, update_fields)
 
 
-# methods = None  # show all methods
-methods = ['BayesianACC', #'BayesianKDEy',
-           #'BaKDE-emcee',
-           # 'BaKDE-numpyro',
-           # 'BaKDE-numpyro-T2',
-           # 'BaKDE-numpyro-T10',
-           # 'BaKDE-numpyro-T*',
-           # 'BaKDE-Ait-numpyro',
-           # 'BaKDE-Ait-numpyro-T*',
-           'BaKDE-Ait-numpyro-T*-U',
-           'BayEMQ-U-Temp1-2',
-           'BayEMQ-U-Temp*',
-           # 'BayEMQ*2Temp1',
-           # 'BayEMQ*2Temp*'
-
-           # 'BootstrapACC',
-           # 'BootstrapHDy',
-           # 'BootstrapKDEy',
-           # 'BootstrapEMQ'
-           ]
 
 def nicer(name:str):
     replacements = {
@@ -112,14 +118,19 @@ def nicer(name:str):
         name = name.replace(k,v)
     return name
 
-for setup in ['multiclass']:
-    path = f'./results/{setup}/*.pkl'
+
+base_dir = RESULT_DIR
+
+for dataset_handler in [UCIMulticlassHandler]:
+    problem_type = 'binary' if dataset_handler.is_binary() else 'multiclass'
+    path = f'./{base_dir}/{problem_type}/*.pkl'
     table = defaultdict(list)
     for file in tqdm(glob(path), desc='processing results', total=len(glob(path))):
         file = Path(file)
         dataset, method = file.name.replace('.pkl', '').split('__')
-        if methods is not None and method not in methods:
+        if method not in methods:
             continue
+
         report = pickle.load(open(file, 'rb'))
         results = report['results']
         n_samples = len(results['ae'])
@@ -166,53 +177,42 @@ for setup in ['multiclass']:
 
     n_classes = {}
     tr_size   = {}
-    for dataset in df['dataset'].unique():
-        fetch_fn = {
-            'binary': fetch_UCI_binary,
-            'multiclass': fetch_UCI_multiclass
-        }[setup]
-        data = fetch_fn(dataset)
-        n_classes[dataset] = data.n_classes
-        tr_size[dataset] = len(data.training)
+    tr_prev   = {}
+    for dataset in dataset_handler.iter():
+        train = dataset.get_training()
+        n_classes[dataset] = train.n_classes
+        tr_size[dataset] = len(train)
+        tr_prev[dataset] = F.strprev(train.prevalence())
 
     # remove datasets with more than max_classes classes
-    max_classes = 25
-    min_train   = 500
-    ignore_datasets = ['poker_hand', 'hcv']
-    for data_name, n in n_classes.items():
-        if n > max_classes:
-            df = df[df["dataset"] != data_name]
-    for data_name, n in tr_size.items():
-        if n < min_train:
-            df = df[df["dataset"] != data_name]
-    for data_name, n in tr_size.items():
-        if data_name in ignore_datasets:
-            df = df[df["dataset"] != data_name]
+    # max_classes = 25
+    # min_train   = 500
+    # ignore_datasets = ['poker_hand', 'hcv']
+    # for data_name, n in n_classes.items():
+    #     if n > max_classes:
+    #         df = df[df["dataset"] != data_name]
+    # for data_name, n in tr_size.items():
+    #     if n < min_train:
+    #         df = df[df["dataset"] != data_name]
+    # for data_name, n in tr_size.items():
+    #     if data_name in ignore_datasets:
+    #         df = df[df["dataset"] != data_name]
 
     for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
-        if setup == 'binary' and region=='ILR':
+        if problem_type == 'binary' and region=='ILR':
             continue
         # pv = pd.pivot_table(
         #     df, index='dataset', columns='method', values=['ae', f'c-{region}', f'a-{region}'], margins=True
         # )
-        pv = pd.pivot_table(
-            df, index='dataset', columns='method', values=[
-                # f'amperr-{region}',
-                # f'a-{region}',
-                f'c-{region}',
-                # f'w-{region}',
-                'ae',
-                'SRE',
-                # 'rae',
-                # f'aitch',
-                # f'aitch-well'
-                # 'reg-score-ILR',
-            ], margins=True
-        )
-        pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
-        pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
-        pv = pv.drop(columns=[col for col in pv.columns if col[-1] == "All"])
-        print(f'{setup=}')
-        print(pv)
-        print('-'*80)
+        for column in [f'a-{region}', f'c-{region}', 'ae', 'SRE']:
+            pv = pd.pivot_table(
+                df, index='dataset', columns='method', values=column, margins=True
+            )
+            pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
+            pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
+            #pv['tr-prev'] = pv.index.map(tr_prev)
+            pv = pv.drop(columns=[col for col in pv.columns if col[-1] == "All"])
+            print(f'{problem_type=} {column=}')
+            print(pv)
+            print('-'*80)
 

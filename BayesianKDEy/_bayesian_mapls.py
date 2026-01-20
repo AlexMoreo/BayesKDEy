@@ -39,6 +39,7 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
                  region: str = 'intervals',
                  temperature=1.,
                  prior='uniform',
+                 mapls_chain_init=True,
                  verbose=False
                  ):
 
@@ -53,6 +54,7 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
         self.region = region
         self.temperature = temperature
         self.prior = prior
+        self.mapls_chain_init = mapls_chain_init
         self.verbose = verbose
 
     def aggregation_fit(self, classif_predictions, labels):
@@ -74,7 +76,7 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
             return_lambda=True
         )
 
-        # pi_star: MAP in simplex (shape: [K]), convert to ILR space
+        # pi_star: MAP in simplex shape (n_classes,) and convert to ILR space
         z0 = self.ilr(pi_star)
 
         if self.prior == 'uniform':
@@ -107,7 +109,7 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
             random.PRNGKey(self.mcmc_seed),
             test_posteriors=classif_predictions,
             alpha=alpha,
-            init_params={"z": z0}
+            init_params={"z": z0} if self.mapls_chain_init else None
         )
 
         samples = mcmc.get_samples()["z"]

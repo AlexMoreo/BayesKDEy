@@ -1,4 +1,13 @@
-- Add other methods that natively provide uncertainty quantification methods? (e.g., Ratio estimator, Card & Smith)
+- Things to try:
+    - init chain helps? [seems irrelevant in MAPLS...]
+    - Aitchison kernel is better?
+    - other classifiers?
+    - optimize classifier?
+    - use all datasets?
+    - improve KDE on wine-quality?
+- Add other methods that natively provide uncertainty quantification methods?
+    Ratio estimator
+    Card & Smith
 - MPIW (Mean Prediction Interval Width): is the average of the amplitudes (w/o aggregating coverage whatsoever)
 - Implement Interval Score or Winkler Score
 - analyze across shift
