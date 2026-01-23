@@ -27,22 +27,28 @@ def temp_calibration(method:WithConfidenceABC,
     if isinstance(amplitude_threshold, float) and amplitude_threshold > 0.1:
         print(f'warning: the {amplitude_threshold=} is too large; this may lead to uninformative regions')
 
-    def evaluate_temperature_job(temp):
+    def evaluate_temperature_job(job_id, temp):
+        if verbose:
+            print(f'\tstarting exploration with temperature={temp}...')
+
         local_method = copy.deepcopy(method)
         local_method.temperature = temp
 
         coverage = 0
         amplitudes = []
-        errs = []
+        # errs = []
 
-        for i, (sample, prev) in enumerate(val_prot()):
+        pbar = tqdm(enumerate(val_prot()), position=job_id, total=val_prot.total(), disable=not verbose)
+
+        for i, (sample, prev) in pbar:
             point_estim, conf_region = local_method.predict_conf(sample)
 
             if prev in conf_region:
                 coverage += 1
 
             amplitudes.append(conf_region.montecarlo_proportion(n_trials=50_000))
-            errs.append(qp.error.mae(prev, point_estim))
+            # errs.append(qp.error.mae(prev, point_estim))
+            pbar.set_description(f'job={job_id} T={temp}: coverage={coverage/(i+1)*100:.2f}% amplitude={np.mean(amplitudes)*100:.2f}%')
 
         mean_coverage = coverage / val_prot.total()
         mean_amplitude = np.mean(amplitudes)
@@ -56,8 +62,8 @@ def temp_calibration(method:WithConfidenceABC,
     method.fit(*train.Xy)
 
     raw_results = Parallel(n_jobs=n_jobs, backend="loky")(
-        delayed(evaluate_temperature_job)(temp)
-        for temp in tqdm(temp_grid, disable=not verbose)
+        delayed(evaluate_temperature_job)(job_id, temp)
+        for job_id, temp in tqdm(enumerate(temp_grid), disable=not verbose)
     )
     results = [
         (temp, cov, amp)

@@ -7,7 +7,8 @@ import pandas as pd
 from glob import glob
 from pathlib import Path
 import quapy as qp
-from BayesianKDEy.commons import RESULT_DIR, UCIMulticlassHandler
+from BayesianKDEy.commons import RESULT_DIR
+from BayesianKDEy.datasets import LeQuaHandler, UCIMulticlassHandler, MNISTHandler
 from error import dist_aitchison
 from quapy.method.confidence import ConfidenceIntervals
 from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
@@ -23,23 +24,14 @@ pd.set_option("display.float_format", "{:.4f}".format)
 
 # methods = None  # show all methods
 methods = ['BayesianACC',
-           #'BayesianKDEy',
-           #'BaKDE-emcee',
-           # 'BaKDE-numpyro',
-           # 'BaKDE-numpyro-T2',
-           # 'BaKDE-numpyro-T10',
-           # 'BaKDE-numpyro-T*',
            'BaKDE-Ait-numpyro',
            'BaKDE-Ait-T*',
            'BaKDE-Gau-numpyro',
            'BaKDE-Gau-T*',
-           'BayEMQ-U-Temp1-2',
-           'BayEMQ-T*',
-           #'BayEMQ-NoInit',
-           #'BayEMQ-U-Temp*',
-           # 'BayEMQ*2Temp1',
-           # 'BayEMQ*2Temp*'
-
+           # 'BayEMQ-U-Temp1-2',
+           # 'BayEMQ-T*',
+           'BayEMQ',
+           'BayEMQ*',
            # 'BootstrapACC',
            # 'BootstrapHDy',
            # 'BootstrapKDEy',
@@ -111,8 +103,9 @@ def nicer(name:str):
     replacements = {
         'Bayesian': 'Ba',
         'Bootstrap': 'Bo',
-        'numpyro': 'ro',
+        '-numpyro': '',
         'emcee': 'emc',
+        '-T*': '*'
     }
     for k, v in replacements.items():
         name = name.replace(k,v)
@@ -121,14 +114,19 @@ def nicer(name:str):
 
 base_dir = RESULT_DIR
 
-for dataset_handler in [UCIMulticlassHandler]:
+table = defaultdict(list)
+n_classes = {}
+tr_size   = {}
+tr_prev   = {}
+
+for dataset_handler in [UCIMulticlassHandler, LeQuaHandler, MNISTHandler]:
     problem_type = 'binary' if dataset_handler.is_binary() else 'multiclass'
     path = f'./{base_dir}/{problem_type}/*.pkl'
-    table = defaultdict(list)
+    
     for file in tqdm(glob(path), desc='processing results', total=len(glob(path))):
         file = Path(file)
         dataset, method = file.name.replace('.pkl', '').split('__')
-        if method not in methods:
+        if (method not in methods) or (dataset not in dataset_handler.get_datasets()):
             continue
 
         report = pickle.load(open(file, 'rb'))
@@ -171,48 +169,40 @@ for dataset_handler in [UCIMulticlassHandler]:
         #     [region_score(true_prev, ConfidenceEllipseILR(samples)) for true_prev, samples in zip(results['true-prevs'], results['samples'])]
         # )
 
-
-
-    df = pd.DataFrame(table)
-
-    n_classes = {}
-    tr_size   = {}
-    tr_prev   = {}
     for dataset in dataset_handler.iter():
         train = dataset.get_training()
-        n_classes[dataset] = train.n_classes
-        tr_size[dataset] = len(train)
-        tr_prev[dataset] = F.strprev(train.prevalence())
+        n_classes[dataset.name] = train.n_classes
+        tr_size[dataset.name] = len(train)
+        tr_prev[dataset.name] = F.strprev(train.prevalence())
 
-    # remove datasets with more than max_classes classes
-    # max_classes = 25
-    # min_train   = 500
-    # ignore_datasets = ['poker_hand', 'hcv']
-    # for data_name, n in n_classes.items():
-    #     if n > max_classes:
-    #         df = df[df["dataset"] != data_name]
-    # for data_name, n in tr_size.items():
-    #     if n < min_train:
-    #         df = df[df["dataset"] != data_name]
-    # for data_name, n in tr_size.items():
-    #     if data_name in ignore_datasets:
-    #         df = df[df["dataset"] != data_name]
+# remove datasets with more than max_classes classes
+# max_classes = 25
+# min_train   = 500
+# ignore_datasets = ['poker_hand', 'hcv']
+# for data_name, n in n_classes.items():
+#     if n > max_classes:
+#         df = df[df["dataset"] != data_name]
+# for data_name, n in tr_size.items():
+#     if n < min_train:
+#         df = df[df["dataset"] != data_name]
+# for data_name, n in tr_size.items():
+#     if data_name in ignore_datasets:
+#         df = df[df["dataset"] != data_name]
 
-    for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
-        if problem_type == 'binary' and region=='ILR':
-            continue
-        # pv = pd.pivot_table(
-        #     df, index='dataset', columns='method', values=['ae', f'c-{region}', f'a-{region}'], margins=True
-        # )
-        for column in [f'a-{region}', f'c-{region}', 'ae', 'SRE']:
-            pv = pd.pivot_table(
-                df, index='dataset', columns='method', values=column, margins=True
-            )
-            pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
-            pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
-            #pv['tr-prev'] = pv.index.map(tr_prev)
-            pv = pv.drop(columns=[col for col in pv.columns if col[-1] == "All"])
-            print(f'{problem_type=} {column=}')
-            print(pv)
-            print('-'*80)
+
+df = pd.DataFrame(table)
+for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
+    if problem_type == 'binary' and region=='ILR':
+        continue
+    for column in [f'a-{region}', f'c-{region}', 'ae', 'SRE']:
+        pv = pd.pivot_table(
+            df, index='dataset', columns='method', values=column, margins=True
+        )
+        pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
+        pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
+        #pv['tr-prev'] = pv.index.map(tr_prev)
+        pv = pv.drop(columns=[col for col in pv.columns if col[-1] == "All"])
+        print(f'{problem_type=} {column=}')
+        print(pv)
+        print('-'*80)
 

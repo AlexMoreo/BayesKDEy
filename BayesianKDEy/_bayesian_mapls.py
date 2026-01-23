@@ -295,13 +295,6 @@ def lam_forward(dpq, gamma):
     return gamma * dpq / (1 + gamma * dpq)
 
 
-# def kl_div(p, q):
-#     p = np.asarray(p, dtype=np.float32)
-#     q = np.asarray(q + 1e-8, dtype=np.float32)
-#
-#     return np.sum(np.where(p != 0, p * np.log(p / q), 0))
-
-
 def kl_div(p, q, eps=1e-12):
     p = np.asarray(p, dtype=float)
     q = np.asarray(q, dtype=float)
