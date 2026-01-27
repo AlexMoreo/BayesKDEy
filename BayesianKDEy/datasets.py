@@ -12,35 +12,63 @@ from quapy.data import LabelledCollection
 from quapy.method.aggregative import EMQ
 
 
-def fetchMNIST(modality, data_home='./data/mnist_basiccnn'):
+
+def fetchVisual(modality, dataset, net, data_home='./data'):    
     MODALITY = ('features', 'predictions', 'logits')
     assert modality in MODALITY, f'unknown modality, valid ones are {MODALITY}'
 
-    data_home = Path(data_home)
+    file_prefix = f'{dataset}_{net}'
+    data_home = Path(data_home) / file_prefix    
 
     # Load training data
-    train_data = np.load(data_home/'mnist_basiccnn_train_out.npz')
+    train_data = np.load(data_home/f'{file_prefix}_train_out.npz')
     train_X = train_data[modality]
     train_y = train_data['targets']
 
     # Load validation data
-    val_data = np.load(data_home/'mnist_basiccnn_val_out.npz')
+    val_data = np.load(data_home/f'{file_prefix}_val_out.npz')
     val_X = val_data[modality]
     val_y = val_data['targets']
 
     # Load test data
-    test_data = np.load(data_home/'mnist_basiccnn_test_out.npz')
+    test_data = np.load(data_home/f'{file_prefix}_test_out.npz')
     test_X = test_data[modality]
     test_y = test_data['targets']
-
-    print(f'loaded MNIST ({modality=}): '
-          f'#train={len(train_y)}, #val={len(val_y)}, #test={len(test_y)}, #features={train_X.shape[1]}')
 
     train = LabelledCollection(train_X, train_y)
     val = LabelledCollection(val_X, val_y, classes=train.classes_)
     test = LabelledCollection(test_X, test_y, classes=train.classes_)
 
+    def show_prev_stats(data:LabelledCollection):
+        p = data.prevalence()
+        return f'prevs in [{min(p)*100:.3f}%, {max(p)*100:.3f}%]'
+    print(f'loaded {dataset} ({modality=}): '
+          f'#train={len(train)}({show_prev_stats(train)}), '
+          f'#val={len(val)}({show_prev_stats(val)}), '
+          f'#test={len(test)}({show_prev_stats(test)}), '
+          f'#features={train_X.shape[1]}, '
+          f'#classes={len(set(train_y))}')
+
     return train, val, test
+
+
+def fetchMNIST(modality, data_home='./data'):
+    return fetchVisual(modality, dataset='mnist', net='basiccnn', data_home=data_home)
+
+def fetchCIFAR100coarse(modality, data_home='./data'):
+    return fetchVisual(modality, dataset='cifar100coarse', net='resnet18', data_home=data_home)
+
+def fetchCIFAR100(modality, data_home='./data'):
+    return fetchVisual(modality, dataset='cifar100', net='resnet18', data_home=data_home)
+
+def fetchCIFAR10(modality, data_home='./data'):
+    return fetchVisual(modality, dataset='cifar10', net='resnet18', data_home=data_home)
+
+def fetchFashionMNIST(modality, data_home='./data'):
+    return fetchVisual(modality, dataset='fashionmnist', net='basiccnn', data_home=data_home)
+                       
+def fetchSVHN(modality, data_home='./data'):
+    return fetchVisual(modality, dataset='svhn', net='resnet18', data_home=data_home)
 
 
 
@@ -87,10 +115,19 @@ class DatasetHandler(ABC):
     def is_binary(self):  ...
 
 
-class MNISTHandler(DatasetHandler):
+class VisualDataHandler(DatasetHandler):
 
-    def __init__(self, n_val_samples=100, n_test_samples=100, sample_size=500, random_state=0):
-        super().__init__(name='MNIST')
+    def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=500, random_state=0):
+        # mode features : feature-based, the idea is to learn a LogisticRegression on top
+        # mode predictions : posterior probabilities
+        # assert modality in ['features', 'predictions'], f'unknown {modality=}'
+        super().__init__(name=name)
+        modality = 'predictions'
+        if name.endswith('-f'):
+            modality = 'features'
+        elif name.endswith('-l'):
+            modality = 'logits'
+        self.modality = modality
         self.n_val_samples = n_val_samples
         self.n_test_samples = n_test_samples
         self.sample_size = sample_size
@@ -98,35 +135,61 @@ class MNISTHandler(DatasetHandler):
 
     @lru_cache(maxsize=None)
     def dataset(self):
-        return fetchMNIST(modality='predictions')
+        name = self.name.lower()
+        name = name.replace('-f', '')
+        name = name.replace('-l', '')
+
+        if name=='mnist':
+            data = fetchMNIST(modality=self.modality)
+        elif name=='cifar100coarse':
+            data = fetchCIFAR100coarse(modality=self.modality)
+        elif name=='cifar100':
+            data = fetchCIFAR100(modality=self.modality)
+        elif name=='cifar10':
+            data = fetchCIFAR10(modality=self.modality)
+        elif name=='fashionmnist':
+            data = fetchFashionMNIST(modality=self.modality)
+        elif name=='svhn':
+            data = fetchSVHN(modality=self.modality)
+        else:
+            raise ValueError(f'unknown dataset {name}')
+
+        # the training set was used to extract features;
+        # we use the validation portion as a training set for quantifiers
+        net_train, val, test = data
+        train, val = val.split_stratified(train_prop=0.6, random_state=self.random_state)
+        return train, val, test
 
     def get_training(self):
-        return self.dataset()[0]
+        train, val, test = self.dataset()
+        return train
 
     def get_validation(self):
-        return self.dataset()[1]
+        train, val, test = self.dataset()
+        return val
 
     def get_train_testprot_for_eval(self):
-        # note that the training goes on the validation split, since the proper training was used for training the neural network
-        _, val, test = self.dataset()
+        train, val, test = self.dataset()
         test_prot = UPP(test, sample_size=self.sample_size, repeats=self.n_test_samples, random_state=self.random_state)
-        return val, test_prot
+        return train+val, test_prot
 
     def get_train_valprot_for_modsel(self):
-        # the training split is never used (was used to train a neural model)
-        # we consider the validation split as our training data, so we return a new split on it
-        _, val, _ = self.dataset()
-        train, val = val.split_stratified(train_prop=0.6, random_state=self.random_state)
+        train, val, test = self.dataset()
         val_prot = UPP(val, sample_size=self.sample_size, repeats=self.n_val_samples, random_state=self.random_state)
         return train, val_prot
 
     @classmethod
     def get_datasets(cls):
-        return ['MNIST']
+        datasets = ['cifar10', 'mnist', 'cifar100coarse', 'fashionmnist', 'svhn'] #+ ['cifar100']
+        # datasets_feat = [f'{d}-f' for d in datasets]
+        datasets_feat = [f'{d}-l' for d in datasets]
+        return datasets_feat # + datasets
+        
 
     @classmethod
     def iter(cls, **kwargs):
-        yield cls(**kwargs)
+        for name in cls.get_datasets():
+            yield cls(name, **kwargs)
 
     def __repr__(self):
         return f'{self.name}'
@@ -134,6 +197,18 @@ class MNISTHandler(DatasetHandler):
     @classmethod
     def is_binary(self):
         return False
+
+
+class CIFAR100Handler(VisualDataHandler):
+    def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=2000, random_state=0):
+        super().__init__(name=name, n_val_samples=n_val_samples, n_test_samples=n_test_samples, sample_size=sample_size, random_state=random_state)
+
+    @classmethod
+    def get_datasets(cls):
+        datasets = ['cifar100']
+        # datasets_feat = [f'{d}-f' for d in datasets]
+        datasets_feat = [f'{d}-l' for d in datasets]
+        return datasets_feat # + datasets
 
 
 # LeQua multiclass tasks

@@ -14,6 +14,7 @@ from numbers import Number
 
 import jax
 import jax.numpy as jnp
+from jax.scipy.special import logsumexp
 import numpyro
 import numpyro.distributions as dist
 from numpyro.infer import MCMC, NUTS
@@ -245,9 +246,16 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
 
     def _bayesian_numpyro(self, X_probs):
         kdes = self.mix_densities
-        test_densities = np.asarray(
-            [self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes]
+        # test_densities = np.asarray(
+        #     [self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes]
+        # )
+        test_log_densities = np.asarray(
+            [self.pdf(kde_i, X_probs, self.kernel, log_densities=True) for kde_i in kdes]
         )
+        print(f'min={np.min(test_log_densities)}')
+        print(f'max={np.max(test_log_densities)}')
+        # import sys
+        # sys.exit(0)
 
         n_classes = X_probs.shape[-1]
         if isinstance(self.prior, str) and self.prior == 'uniform':
@@ -265,7 +273,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         )
 
         rng_key = jax.random.PRNGKey(self.mcmc_seed)
-        mcmc.run(rng_key, test_densities=test_densities, alpha=alpha)
+        mcmc.run(rng_key, test_log_densities=test_log_densities, alpha=alpha)
 
         samples_z = mcmc.get_samples()["z"]
 
@@ -274,11 +282,11 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
 
         return samples_prev
 
-    def _numpyro_model(self, test_densities, alpha):
+    def _numpyro_model(self, test_log_densities, alpha):
         """
         test_densities: shape (n_classes, n_instances,)
         """
-        n_classes = test_densities.shape[0]
+        n_classes = test_log_densities.shape[0]
 
         # sample in unconstrained R^(n_classes-1)
         z = numpyro.sample(
@@ -287,6 +295,19 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         )
 
         prev = self.ilr.inverse(z)  # simplex, shape (n_classes,)
+
+        # for numerical stability:
+        # eps = 1e-10
+        # prev_safe = jnp.clip(prev, eps, 1.0)
+        # prev_safe = prev_safe / jnp.sum(prev_safe)
+        # prev = prev_safe
+
+        # from jax import debug
+        # debug.print("prev = {}", prev)
+        # numpyro.factor(
+        #     "check_prev",
+        #     jnp.where(jnp.all(prev > 0), 0.0, -jnp.inf)
+        # )
 
         # prior
         if alpha is not None:
@@ -297,10 +318,20 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         # if alpha is None, then this corresponds to a weak logistic-normal prior
 
         # likelihood
-        test_densities = jnp.array(test_densities)
-        likelihoods = jnp.dot(prev, test_densities)
-        numpyro.factor(
-            "loglik", (1.0 / self.temperature) * jnp.sum(jnp.log(likelihoods + 1e-10))
+        # test_densities = jnp.array(test_densities)
+        # likelihoods = jnp.dot(prev, test_densities)
+        # likelihoods = jnp.clip(likelihoods, 1e-12, jnp.inf) # numerical stability
+        # numpyro.factor(
+        #     "loglik", (1.0 / self.temperature) * jnp.sum(jnp.log(likelihoods))
+        # )
+
+        log_likelihood = jnp.sum(
+            logsumexp(jnp.log(prev)[:, None] + test_log_densities, axis=0)
         )
+        numpyro.factor(
+            "loglik", (1.0 / self.temperature) * log_likelihood
+        )
+
+
 
 

@@ -8,7 +8,7 @@ from glob import glob
 from pathlib import Path
 import quapy as qp
 from BayesianKDEy.commons import RESULT_DIR
-from BayesianKDEy.datasets import LeQuaHandler, UCIMulticlassHandler, MNISTHandler
+from BayesianKDEy.datasets import LeQuaHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler
 from error import dist_aitchison
 from quapy.method.confidence import ConfidenceIntervals
 from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
@@ -119,7 +119,7 @@ n_classes = {}
 tr_size   = {}
 tr_prev   = {}
 
-for dataset_handler in [UCIMulticlassHandler, LeQuaHandler, MNISTHandler]:
+for dataset_handler in [UCIMulticlassHandler, LeQuaHandler, VisualDataHandler, CIFAR100Handler]:
     problem_type = 'binary' if dataset_handler.is_binary() else 'multiclass'
     path = f'./{base_dir}/{problem_type}/*.pkl'
     

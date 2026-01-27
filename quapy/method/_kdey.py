@@ -61,7 +61,7 @@ class KDEBase:
 
         return KernelDensity(bandwidth=bandwidth).fit(X)
 
-    def pdf(self, kde, X, kernel):
+    def pdf(self, kde, X, kernel, log_densities=False):
         """
         Wraps the density evalution of scikit-learn's KDE. Scikit-learn returns log-scores (s), so this
         function returns :math:`e^{s}`
@@ -76,7 +76,11 @@ class KDEBase:
         elif kernel == 'ilr':
             X = self.ilr_transform(X)
 
-        return np.exp(kde.score_samples(X))
+        log_density = kde.score_samples(X)
+        if log_densities:
+            return log_density
+        else:
+            return np.exp(log_density)
 
     def get_mixture_components(self, X, y, classes, bandwidth, kernel):
         """
@@ -93,6 +97,8 @@ class KDEBase:
         for cat in classes:
             selX = X[y==cat]
             if selX.size==0:
+                print(f'WARNING: empty class {cat}')
+                raise ValueError(f'WARNING: empty class {cat}')
                 selX = [F.uniform_prevalence(len(classes))]
 
             class_cond_X.append(selX)
