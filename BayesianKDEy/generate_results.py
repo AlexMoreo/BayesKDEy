@@ -9,7 +9,7 @@ from pathlib import Path
 import quapy as qp
 from BayesianKDEy.commons import RESULT_DIR
 from BayesianKDEy.datasets import LeQuaHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler
-from error import dist_aitchison
+from quapy.error import dist_aitchison
 from quapy.method.confidence import ConfidenceIntervals
 from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
 import quapy.functional as F
@@ -27,7 +27,7 @@ methods = ['BayesianACC',
            'BaKDE-Ait-numpyro',
            'BaKDE-Ait-T*',
            'BaKDE-Gau-numpyro',
-           'BaKDE-Gau-T*',
+           'BaKDE-Gau-T*', 'BaKDE-Gau-pca5', 'BaKDE-Gau-pca5*', 'BaKDE-Gau-pca10', 'BaKDE-Gau-pca10*',
            # 'BayEMQ-U-Temp1-2',
            # 'BayEMQ-T*',
            'BayEMQ',

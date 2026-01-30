@@ -9,6 +9,7 @@ Change Log 0.2.1
 - Added ReadMe method by Daniel Hopkins and Gary King
 - Internal index in LabelledCollection is now "lazy", and is only constructed if required.
 - Added dist_aitchison and mean_dist_aitchison as a new error evaluation metric.
+- Improved numerical stability of KDEyML through logsumexp; useful for cases with large number of classes, where densities for small bandwidths may become huge
 
 Change Log 0.2.0
 -----------------

@@ -1,5 +1,6 @@
 from sklearn.base import BaseEstimator
 import numpy as np
+from sklearn.decomposition import PCA
 
 from BayesianKDEy.commons import ILRtransformation, in_simplex
 from quapy.method._kdey import KDEBase
@@ -60,6 +61,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                  temperature=1.,
                  engine='numpyro',
                  prior='uniform',
+                 reduce=None,
                  verbose: bool = False, 
                  **kwargs):
 
@@ -91,13 +93,22 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         self.temperature = temperature
         self.engine = engine
         self.prior = prior
+        self.reduce = reduce
         self.verbose = verbose
 
     def aggregation_fit(self, classif_predictions, labels):
+        if self.reduce is not None:
+            self.pca = PCA(n_components=self.reduce)
+            classif_predictions = self.pca.fit_transform(classif_predictions)
+            #print(f'reduce to ', classif_predictions.shape)
         self.mix_densities = self.get_mixture_components(classif_predictions, labels, self.classes_, self.bandwidth, self.kernel)
+        #print('num mix ', len(self.mix_densities))
         return self
 
     def aggregate(self, classif_predictions: np.ndarray):
+        if hasattr(self, 'pca'):
+            classif_predictions = self.pca.transform(classif_predictions)
+
         if self.engine == 'rw-mh':
             if self.prior != 'uniform':
                 raise RuntimeError('prior is not yet implemented in rw-mh')
@@ -245,6 +256,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         return samples
 
     def _bayesian_numpyro(self, X_probs):
+        #print("bayesian_numpyro", X_probs.shape)
         kdes = self.mix_densities
         # test_densities = np.asarray(
         #     [self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes]
@@ -252,12 +264,14 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         test_log_densities = np.asarray(
             [self.pdf(kde_i, X_probs, self.kernel, log_densities=True) for kde_i in kdes]
         )
-        print(f'min={np.min(test_log_densities)}')
-        print(f'max={np.max(test_log_densities)}')
+        #print(f'min={np.min(test_log_densities)}')
+        #print(f'max={np.max(test_log_densities)}')
+        #print("bayesian_numpyro", test_log_densities.shape)
+        #print("len kdes ", len(kdes))
         # import sys
         # sys.exit(0)
 
-        n_classes = X_probs.shape[-1]
+        n_classes = len(kdes)
         if isinstance(self.prior, str) and self.prior == 'uniform':
             alpha = [1.] * n_classes
         else:
