@@ -1,4 +1,5 @@
 - Things to try:
+    - Why not optmize the calibration of the classifier, instead of the classifier as a component of the quantifier?
     - init chain helps? [seems irrelevant in MAPLS...]
     - Aitchison kernel is better?
     - other classifiers?

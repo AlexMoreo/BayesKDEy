@@ -180,7 +180,7 @@ class VisualDataHandler(DatasetHandler):
 
     @classmethod
     def get_datasets(cls):
-        datasets = ['cifar10', 'mnist', 'cifar100coarse', 'fashionmnist', 'svhn'] #+ ['cifar100']
+        datasets = ['cifar100coarse', 'cifar10', 'mnist', 'fashionmnist', 'svhn'] #+ ['cifar100']
         # datasets_feat = [f'{d}-f' for d in datasets]
         datasets_feat = [f'{d}-l' for d in datasets]
         return datasets_feat # + datasets
@@ -295,7 +295,7 @@ class UCIDatasetHandler(DatasetHandler, ABC):
 
 class UCIMulticlassHandler(UCIDatasetHandler):
 
-    DATASETS = [d for d in qp.datasets.UCI_MULTICLASS_DATASETS if d not in frozenset(['hcv', 'poker_hand'])]
+    DATASETS = sorted([d for d in qp.datasets.UCI_MULTICLASS_DATASETS if d not in frozenset(['hcv', 'poker_hand'])])
 
     def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=1000, random_state=0):
         super().__init__(name, n_val_samples, n_test_samples, sample_size, random_state)

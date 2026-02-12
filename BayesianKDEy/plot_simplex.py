@@ -10,6 +10,8 @@ from sklearn.preprocessing import MinMaxScaler
 
 from BayesianKDEy.commons import antagonistic_prevalence, in_simplex
 from method.confidence import (ConfidenceIntervals as CI,
+                               ConfidenceIntervalsCLR as CICLR,
+                               ConfidenceIntervalsILR as CIILR,
                                ConfidenceEllipseSimplex as CE,
                                ConfidenceEllipseCLR as CLR,
                                ConfidenceEllipseILR as ILR)
@@ -260,6 +262,8 @@ def plot_regions(ax, region_layers, resolution, confine):
         )
 
 
+
+
 def plot_points(ax, point_layers):
     for layer in point_layers:
         pts = layer["points"]
@@ -433,25 +437,34 @@ def plot_kernels():
 if __name__ == '__main__':
     np.random.seed(1)
 
-    # n = 1000
-    # alpha = [1,1,1]
-    # prevs = np.random.dirichlet(alpha, size=n)
+    n = 1000
+    alpha = [15,10,7]
+    prevs = np.random.dirichlet(alpha, size=n)
 
-    # def regions():
-    #     confs = [0.99, 0.95, 0.90]
-    #     yield 'CI', [(f'{int(c*100)}%', CI(prevs, confidence_level=c).coverage) for c in confs]
+    def regions():
+        confs = [0.9, 0.95, 0.99]
+        # yield 'CI', [(f'{int(c*100)}%', CI(prevs, confidence_level=c).coverage) for c in confs]
         # yield 'CI-b', [(f'{int(c * 100)}%', CI(prevs, confidence_level=c, bonferroni_correction=True).coverage) for c in confs]
+        # yield 'CI-CLR', [(f'{int(c * 100)}%', CICLR(prevs, confidence_level=c).coverage) for c in confs]
+        # yield 'CI-CLR-b', [(f'{int(c * 100)}%', CICLR(prevs, confidence_level=c, bonferroni_correction=True).coverage) for c in confs]
+        # yield 'CI-ILR', [(f'{int(c * 100)}%', CIILR(prevs, confidence_level=c).coverage) for c in confs]
+        yield 'CI-ILR-b', [(f'{int(c * 100)}%', CIILR(prevs, confidence_level=c, bonferroni_correction=True).coverage) for c in confs]
         # yield 'CE', [(f'{int(c*100)}%', CE(prevs, confidence_level=c).coverage) for c in confs]
-        # yield 'CLR', [(f'{int(c*100)}%', CLR(prevs, confidence_level=c).coverage) for c in confs]
-        # yield 'ILR', [(f'{int(c*100)}%', ILR(prevs, confidence_level=c).coverage) for c in confs]
+        # yield 'CE-CLR', [(f'{int(c*100)}%', CLR(prevs, confidence_level=c).coverage) for c in confs]
+        # yield 'CE-ILR', [(f'{int(c*100)}%', ILR(prevs, confidence_level=c).coverage) for c in confs]
 
-    # resolution = 1000
-    # alpha_str = ','.join([f'{str(i)}' for i in alpha])
-    # for crname, cr in regions():
-    #     plot_prev_points(prevs, show_mean=True, show_legend=False, region=cr, region_resolution=resolution,
-    #                      color='blue',
-    #                      save_path=f'./plots/simplex_{crname}_alpha{alpha_str}_res{resolution}.png',
-    #                      )
+    resolution = 1000
+    alpha_str = ','.join([f'{str(i)}' for i in alpha])
+
+    dot_style = {"color": "gray", "alpha": .5, "s": 15, 'linewidth': .25, 'edgecolors': "black"}
+    point_layer = [
+        {"points": prevs, "label": "points", "style": dot_style},
+    ]
+
+    for crname, cr in regions():
+        region = [{'fn': fn, 'alpha':.6, 'label':label} for label, fn in cr]
+
+        plot_simplex(point_layers=point_layer, region_layers=region, show_legend=False, resolution=resolution, save_path=f'./plots/regions/{crname}.png')
 
     # def regions():
     #     confs = [0.99, 0.95, 0.90]
@@ -544,4 +557,4 @@ if __name__ == '__main__':
     #         save_path=f'./plots/prior_test/concentration_{c}.png'
     #     )
 
-    plot_kernels()
+    # plot_kernels()
