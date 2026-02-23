@@ -114,6 +114,10 @@ class DatasetHandler(ABC):
     @abstractmethod
     def is_binary(self):  ...
 
+    @classmethod
+    @abstractmethod
+    def data_modality(self):  ...
+
 
 class VisualDataHandler(DatasetHandler):
 
@@ -141,8 +145,8 @@ class VisualDataHandler(DatasetHandler):
 
         if name=='mnist':
             data = fetchMNIST(modality=self.modality)
-        elif name=='cifar100coarse':
-            data = fetchCIFAR100coarse(modality=self.modality)
+        # elif name=='cifar100coarse':
+        #     data = fetchCIFAR100coarse(modality=self.modality)
         elif name=='cifar100':
             data = fetchCIFAR100(modality=self.modality)
         elif name=='cifar10':
@@ -180,11 +184,10 @@ class VisualDataHandler(DatasetHandler):
 
     @classmethod
     def get_datasets(cls):
-        datasets = ['cifar100coarse', 'cifar10', 'mnist', 'fashionmnist', 'svhn'] #+ ['cifar100']
+        datasets = ['cifar10', 'mnist', 'fashionmnist', 'svhn'] #+ ['cifar100coarse', 'cifar100']
         # datasets_feat = [f'{d}-f' for d in datasets]
         datasets_feat = [f'{d}-l' for d in datasets]
         return datasets_feat # + datasets
-        
 
     @classmethod
     def iter(cls, **kwargs):
@@ -198,6 +201,10 @@ class VisualDataHandler(DatasetHandler):
     def is_binary(self):
         return False
 
+    @classmethod
+    def data_modality(self):
+        return 'image'
+
 
 class CIFAR100Handler(VisualDataHandler):
     def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=2000, random_state=0):
@@ -209,6 +216,7 @@ class CIFAR100Handler(VisualDataHandler):
         # datasets_feat = [f'{d}-f' for d in datasets]
         datasets_feat = [f'{d}-l' for d in datasets]
         return datasets_feat # + datasets
+
 
 
 # LeQua multiclass tasks
@@ -291,6 +299,10 @@ class UCIDatasetHandler(DatasetHandler, ABC):
     def iter(cls):
         for name in cls.DATASETS:
             yield cls(name)
+
+    @classmethod
+    def data_modality(self):
+        return 'tabular'
 
 
 class UCIMulticlassHandler(UCIDatasetHandler):

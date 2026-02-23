@@ -346,6 +346,7 @@ class ConfidenceIntervals(ConfidenceRegionABC):
         samples = np.asarray(samples)
 
         self.means_ = samples.mean(axis=0)
+        self.confidence_level = confidence_level
         alpha = 1-confidence_level
         if bonferroni_correction:
             n_classes = samples.shape[-1]
@@ -435,6 +436,7 @@ class ConfidenceEllipseSimplex(ConfidenceRegionABC):
 
         samples = np.asarray(samples)
 
+        self.confidence_level = confidence_level
         self.mean_ = samples.mean(axis=0)
         self.cov_ = np.cov(samples, rowvar=False, ddof=1)
 
@@ -495,6 +497,7 @@ class ConfidenceEllipseTransformed(ConfidenceRegionABC):
     def __init__(self, samples, transformation: CompositionalTransformation, confidence_level=0.95):
         samples = np.asarray(samples)
         self.transformation = transformation
+        self.confidence_level = confidence_level
         Z = self.transformation(samples)
         self.mean_ = np.mean(samples, axis=0)
         # self.mean_ = self.transformation.inverse(np.mean(Z, axis=0))
@@ -575,6 +578,7 @@ class ConfidenceIntervalsTransformed(ConfidenceRegionABC):
     def __init__(self, samples, transformation: CompositionalTransformation, confidence_level=0.95, bonferroni_correction=False):
         samples = np.asarray(samples)
         self.transformation = transformation
+        self.confidence_level = confidence_level
         Z = self.transformation(samples)
         self.mean_ = np.mean(samples, axis=0)
         # self.mean_ = self.transformation.inverse(np.mean(Z, axis=0))

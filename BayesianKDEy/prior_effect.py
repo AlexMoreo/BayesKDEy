@@ -13,7 +13,7 @@ from quapy.method.aggregative import ACC, AggregativeQuantifier
 from sklearn.linear_model import LogisticRegression as LR
 from copy import deepcopy as cp
 from tqdm import tqdm
-from full_experiments import model_selection
+from full_experiments import model_selection_quantif_oriented
 from itertools import chain
 
 
@@ -83,7 +83,7 @@ def experiment(dataset: Dataset,
 
         # model selection
         best_hyperparams = qp.util.pickled_resource(
-            hyper_choice_path, model_selection, training, cp(point_quantifier), grid
+            hyper_choice_path, model_selection_quantif_oriented, training, cp(point_quantifier), grid
         )
 
         bay_quant = bay_constructor(best_hyperparams)

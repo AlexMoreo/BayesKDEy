@@ -15,7 +15,7 @@ from quapy.method.aggregative import KDEyML
 from quapy.functional import ILRtransformation
 from scipy.stats import entropy
 
-RESULT_DIR = Path('results')
+# RESULT_DIR = Path('results')
 
 
 # utils
@@ -107,6 +107,15 @@ class KDEyCLR2(KDEyML):
             classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
             random_state=random_state, kernel='aitchison'
         )
+
+
+class KDEyCLR3(KDEyML):
+    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
+        super().__init__(
+            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
+            random_state=random_state, kernel='aitchison'
+        )
+
 
 
 class KDEyILR(KDEyML):
