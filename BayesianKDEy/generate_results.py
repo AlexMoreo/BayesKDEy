@@ -29,29 +29,20 @@ pd.set_option("display.precision", 4)
 pd.set_option("display.float_format", "{:.4f}".format)
 
 
-# methods = None  # show all methods
-methods = ['BoCC',
-           'BaACC',
-           'BaEMQ',
-           'BaKDEgau',
-           'BaKDEait',
-           #'BootstrapACC',
-           #'BootstrapHDy',
-           #'BootstrapKDEy',
-           #'BootstrapEMQ'
-           ]
-
-def region_score(true_prev, region: ConfidenceRegionABC):
-    amp = region.montecarlo_proportion(50_000)
-    if true_prev in region:
-        cost = 0
-    else:
-        scale_cost = 1/region.alpha
-        cost = scale_cost * dist_aitchison(true_prev, region.closest_point_in_region(true_prev))
-    return amp + cost
 
 
 
+#def region_score(true_prev, region: ConfidenceRegionABC):
+#    amp = region.montecarlo_proportion(50_000)
+#    if true_prev in region:
+#        cost = 0
+#    else:
+#        scale_cost = 1/region.alpha
+#        cost = scale_cost * dist_aitchison(true_prev, region.closest_point_in_region(true_prev))
+#    return amp + cost
+
+
+"""
 def compute_coverage_amplitude(region_constructor, **kwargs):
     all_samples = results['samples']
     all_true_prevs = results['true-prevs']
@@ -100,12 +91,12 @@ def update_pickle_with_region(report, file, conf_name, conf_region_class, **kwar
         }
 
         update_pickle(report, file, update_fields)
+"""
 
-
-def pareto_front(df, x_col, y_col, maximize_y=True, minimize_x=True):
-    """
-    Returns a boolean mask indicating whether each row is Pareto-optimal.
-    """
+"""
+def pareto_front(df, x_col, y_col, maximize_y=True, minimize_x=True):    
+    #Returns a boolean mask indicating whether each row is Pareto-optimal.
+    
     X = df[x_col].values
     Y = df[y_col].values
 
@@ -202,7 +193,7 @@ def plot_coverage_vs_amplitude(
     plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left")
     plt.tight_layout()
     plt.show()
-
+"""
 
 def nicer_method(name:str):
     replacements = {
@@ -228,159 +219,158 @@ def nicer_data(name:str):
     return name
 
 
-# base_dir = RESULT_DIR
+def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_dir='./results', outdir_name='tables'):
+    table = defaultdict(list)
+    n_classes = {}
+    tr_size   = {}
+    tr_prev   = {}
 
-table = defaultdict(list)
-n_classes = {}
-tr_size   = {}
-tr_prev   = {}
+    dataset_class = dataset_class or [LeQuaHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler] 
 
-dataset_class = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler] #, VisualDataHandler, LeQuaHandler]
-
-dataset_order = []
-dataset_modality = []
-for handler in dataset_class:
-    for dataset in handler.iter():
-        dataset_order.append(dataset.name)
-        dataset_modality.append(dataset.data_modality())
-        train = dataset.get_training()
-        n_classes[dataset.name] = train.n_classes
-        tr_size[dataset.name] = len(train)
-        tr_prev[dataset.name] = F.strprev(train.prevalence())
-
-
-result_dir = './results'
-evaluation_dir = f'{result_dir}/evaluation/*/*.pkl'
-
-for file in tqdm(glob(evaluation_dir), desc='processing results', total=len(glob(evaluation_dir))):
-    file = Path(file)
-    dataset, method = file.name.replace('.pkl', '').split('__')
-    if (method not in methods) or (dataset not in dataset_order):
-        continue
-
-    report = pickle.load(open(file, 'rb'))
-
-    results = report['results']
-    n_samples = len(results['ae'])
-    table['method'].extend([nicer_method(method)] * n_samples)
-    table['dataset'].extend([nicer_data(dataset)] * n_samples)
-    table['ae'].extend(results['ae'])
-    table['rae'].extend(results['rae'])
-    table['sre'].extend(results['sre'])
-    table['c-CI'].extend(results[f'coverage-hard'])
-    table['cs-CI'].extend(results[f'coverage-soft'])
-    table['a-CI'].extend(results[f'amplitude'])
+    dataset_order = []
+    dataset_modality = []
+    for handler in dataset_class:
+        for dataset in handler.iter():
+            dataset_order.append(dataset.name)
+            dataset_modality.append(dataset.data_modality())
+            train = dataset.get_training()
+            n_classes[dataset.name] = train.n_classes
+            tr_size[dataset.name] = len(train)
+            tr_prev[dataset.name] = F.strprev(train.prevalence())
 
 
-    # table['c-CI'].extend(results['coverage'])
-    # table['a-CI'].extend(results['amplitude'])
+    evaluation_dir = f'{result_dir}/evaluation/*/*.pkl'
 
-    # update_pickle_with_region(report, file, conf_name='CI-ILR', conf_region_class=ConfidenceIntervalsILR, bonferroni_correction=True)
-    # update_pickle_with_region(report, file, conf_name='CI-CLR', conf_region_class=ConfidenceIntervalsCLR, bonferroni_correction=True)
-    # update_pickle_with_region(report, file, conf_name='CI', conf_region_class=ConfidenceIntervals, bonferroni_correction=True)
-    # update_pickle_with_region(report, file, conf_name='CInb', conf_region_class=ConfidenceIntervals, bonferroni_correction=False)  # no Bonferroni-correction
-    # update_pickle_with_region(report, file, conf_name='CE', conf_region_class=ConfidenceEllipseSimplex)
-    # update_pickle_with_region(report, file, conf_name='CLR', conf_region_class=ConfidenceEllipseCLR)
-    # update_pickle_with_region(report, file, conf_name='ILR', conf_region_class=ConfidenceEllipseILR)
+    for file in tqdm(glob(evaluation_dir), desc='processing results', total=len(glob(evaluation_dir))):
+        file = Path(file)
+        dataset, method = file.name.replace('.pkl', '').split('__')
+        if (method not in methods) or (dataset not in dataset_order):
+            continue
 
-    # conf_bonferroni = 'CI'
-    # conf_name='CInb'
-    # table['c-CI'].extend(report[f'coverage-{conf_bonferroni}'])  # the true coverage is better measured with Bonferroni-correction
-    # table['w-CI'].extend(report[f'winkler-{conf_name}'])
-    # table['cs-CI'].extend(report[f'coverage-soft-{conf_name}'])
-    # table['a-CI'].extend(report[f'amplitude-{conf_name}'])
+        report = pickle.load(open(file, 'rb'))
 
-    # table['aitch'].extend(qp.error.dist_aitchison(results['true-prevs'], results['point-estim']))  # not in this paper...
-    # table['SRE'].extend(qp.error.sre(results['true-prevs'], results['point-estim'], report['train-prev'], eps=0.001))
+        results = report['results']
+        n_samples = len(results['ae'])
+        table['method'].extend([nicer_method(method)] * n_samples)
+        table['dataset'].extend([nicer_data(dataset)] * n_samples)
+        table['ae'].extend(results['ae'])
+        table['rae'].extend(results['rae'])
+        table['sre'].extend(results['sre'])
+        if with_uncertainty:
+            table['c-CI'].extend(results[f'coverage-hard'])
+            table['cs-CI'].extend(results[f'coverage-soft'])
+            table['a-CI'].extend(results[f'amplitude'])
 
 
+        # table['c-CI'].extend(results['coverage'])
+        # table['a-CI'].extend(results['amplitude'])
 
-# remove datasets with more than max_classes classes
-# max_classes = 25
-# min_train   = 500
-# ignore_datasets = ['poker_hand', 'hcv']
-# for data_name, n in n_classes.items():
-#     if n > max_classes:
-#         df = df[df["dataset"] != data_name]
-# for data_name, n in tr_size.items():
-#     if n < min_train:
-#         df = df[df["dataset"] != data_name]
-# for data_name, n in tr_size.items():
-#     if data_name in ignore_datasets:
-#         df = df[df["dataset"] != data_name]
+        # update_pickle_with_region(report, file, conf_name='CI-ILR', conf_region_class=ConfidenceIntervalsILR, bonferroni_correction=True)
+        # update_pickle_with_region(report, file, conf_name='CI-CLR', conf_region_class=ConfidenceIntervalsCLR, bonferroni_correction=True)
+        # update_pickle_with_region(report, file, conf_name='CI', conf_region_class=ConfidenceIntervals, bonferroni_correction=True)
+        # update_pickle_with_region(report, file, conf_name='CInb', conf_region_class=ConfidenceIntervals, bonferroni_correction=False)  # no Bonferroni-correction
+        # update_pickle_with_region(report, file, conf_name='CE', conf_region_class=ConfidenceEllipseSimplex)
+        # update_pickle_with_region(report, file, conf_name='CLR', conf_region_class=ConfidenceEllipseCLR)
+        # update_pickle_with_region(report, file, conf_name='ILR', conf_region_class=ConfidenceEllipseILR)
+
+        # conf_bonferroni = 'CI'
+        # conf_name='CInb'
+        # table['c-CI'].extend(report[f'coverage-{conf_bonferroni}'])  # the true coverage is better measured with Bonferroni-correction
+        # table['w-CI'].extend(report[f'winkler-{conf_name}'])
+        # table['cs-CI'].extend(report[f'coverage-soft-{conf_name}'])
+        # table['a-CI'].extend(report[f'amplitude-{conf_name}'])
+
+        # table['aitch'].extend(qp.error.dist_aitchison(results['true-prevs'], results['point-estim']))  # not in this paper...
+        # table['SRE'].extend(qp.error.sre(results['true-prevs'], results['point-estim'], report['train-prev'], eps=0.001))
 
 
 
-
-df = pd.DataFrame(table)
-df['a-CI'] *= 100
-df['c-CI'] *= 100
-df['cs-CI'] *= 100
-
-# filter for datasets with some result
-active_datasets = set(table['dataset'])
-dataset_order = [nicer_data(d) for d in dataset_order if nicer_data(d) in active_datasets]
-
-active_methods = set(table['method'])
-method_order = [nicer_method(d) for d in methods if nicer_method(d) in active_methods]
-
-for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
-    for column in [f'a-{region}', 'ae', 'sre', f'c-{region}', f'cs-{region}']:
-        pv = pd.pivot_table(
-            df, index='dataset', columns='method', values=column, margins=True
-        )
-        pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
-        pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
-        #pv['tr-prev'] = pv.index.map(tr_prev)
-        pv = pv.drop(columns=[col for col in pv.columns if col == "All" or col[-1]=='All'])
-        print(f'{column=}')
-        print(pv)
-        print('-'*80)
-
-        latex = LatexTable.from_dataframe(df, method='method', benchmark='dataset', value=column, name=column)
-        latex.format.configuration.show_std = False
-        latex.reorder_methods([nicer_method(m) for m in method_order])
-        latex.reorder_benchmarks([nicer_data(d) for d in dataset_order])
-        latex.format.configuration.side_columns = True
-        if column in ['ae', 'sre']:
-            latex.format.configuration.lower_is_better = True
-            latex.format.configuration.stat_test = 'wilcoxon'
-            #latex.format.configuration.stat_test = None
-            latex.format.configuration.show_std = True
-            latex.format.configuration.mean_prec = 4
-            latex.format.configuration.with_mean = False
+    # remove datasets with more than max_classes classes
+    # max_classes = 25
+    # min_train   = 500
+    # ignore_datasets = ['poker_hand', 'hcv']
+    # for data_name, n in n_classes.items():
+    #     if n > max_classes:
+    #         df = df[df["dataset"] != data_name]
+    # for data_name, n in tr_size.items():
+    #     if n < min_train:
+    #         df = df[df["dataset"] != data_name]
+    # for data_name, n in tr_size.items():
+    #     if data_name in ignore_datasets:
+    #         df = df[df["dataset"] != data_name]
 
 
-        if column in [f'c-{region}', f'cs-{region}']:
-            latex.format.configuration.lower_is_better = False
-            latex.format.configuration.stat_test = None
-            latex.format.configuration.with_color = False
-            latex.format.configuration.best_in_bold = False
-            latex.format.configuration.with_rank = False
-            latex.format.configuration.with_mean = False
-            latex.format.configuration.mean_prec = 0
-            latex.add_format_modifier(
-                format_modifier=FormatModifierSelectColor(
-                    comparison=SelectGreaterThan(reference_selector=89, input_selector=SelectByName())
-                )
+
+    df = pd.DataFrame(table)
+    if with_uncertainty:
+        df['a-CI'] *= 100
+        df['c-CI'] *= 100
+        df['cs-CI'] *= 100
+
+    # filter for datasets with some result
+    active_datasets = set(table['dataset'])
+    dataset_order = [nicer_data(d) for d in dataset_order if nicer_data(d) in active_datasets]
+
+    active_methods = set(table['method'])
+    method_order = [nicer_method(d) for d in methods if nicer_method(d) in active_methods]
+
+    for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
+        error_cols = ['ae', 'sre', 'rae']
+        uncertainty_cols = [f'a-{region}', f'c-{region}', f'cs-{region}']
+        for column in error_cols + (uncertainty_cols if with_uncertainty else []):
+            pv = pd.pivot_table(
+                df, index='dataset', columns='method', values=column, margins=True
             )
-        if column in [f'a-{region}']:
-            latex.format.configuration.lower_is_better = True
-            latex.format.configuration.stat_test = None
-            latex.format.configuration.with_color = False
-            latex.format.configuration.best_in_bold = False
-            latex.format.configuration.mean_prec = 2
-            latex.format.configuration.with_rank = False
-            latex.format.configuration.with_mean = False
-            latex.add_format_modifier(
-                format_modifier=FormatModifierSelectColor(
-                    comparison=SelectSmallerThan(reference_selector=11, input_selector=SelectByName())
+            pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
+            pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
+            #pv['tr-prev'] = pv.index.map(tr_prev)
+            pv = pv.drop(columns=[col for col in pv.columns if col == "All" or col[-1]=='All'])
+            print(f'{column=}')
+            print(pv)
+            print('-'*80)
+
+            latex = LatexTable.from_dataframe(df, method='method', benchmark='dataset', value=column, name=column)
+            latex.format.configuration.show_std = False
+            latex.reorder_methods([nicer_method(m) for m in method_order])
+            latex.reorder_benchmarks([nicer_data(d) for d in dataset_order])
+            latex.format.configuration.side_columns = True
+            if column in error_cols:
+                latex.format.configuration.lower_is_better = True
+                latex.format.configuration.stat_test = 'wilcoxon'
+                #latex.format.configuration.stat_test = None
+                latex.format.configuration.show_std = True
+                latex.format.configuration.mean_prec = 4
+                latex.format.configuration.with_mean = False
+
+            if column in [f'c-{region}', f'cs-{region}']:
+                latex.format.configuration.lower_is_better = False
+                latex.format.configuration.stat_test = None
+                latex.format.configuration.with_color = False
+                latex.format.configuration.best_in_bold = False
+                latex.format.configuration.with_rank = True
+                latex.format.configuration.with_mean = True
+                latex.format.configuration.mean_prec = 0
+                latex.add_format_modifier(
+                    format_modifier=FormatModifierSelectColor(
+                        comparison=SelectGreaterThan(reference_selector=89, input_selector=SelectByName())
+                    )
                 )
-            )
+            if column in [f'a-{region}']:
+                latex.format.configuration.lower_is_better = True
+                latex.format.configuration.stat_test = None
+                latex.format.configuration.with_color = False
+                latex.format.configuration.best_in_bold = False
+                latex.format.configuration.mean_prec = 2
+                latex.format.configuration.with_rank = True
+                latex.format.configuration.with_mean = True
+                latex.add_format_modifier(
+                    format_modifier=FormatModifierSelectColor(
+                        comparison=SelectSmallerThan(reference_selector=11, input_selector=SelectByName())
+                    )
+                )
 
-
-        latex.format.configuration.resizebox=.3
-        latex.latexPDF(pdf_path=f'{result_dir}/tables/{latex.name}.pdf')
+            latex.format.configuration.resizebox=.6
+            latex.latexPDF(pdf_path=f'{result_dir}/{outdir_name}/{latex.name}.pdf')
 
 
 # df = df[df['method']!='BaACC']
@@ -414,3 +404,21 @@ for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
 
 
 #print('RESTITUIR EL WILCOXON')
+
+if __name__ == '__main__':
+    methods = ['BoCC', 'BoPCC', 'BaACC', 'BaEMQ', 'BaKDEgau',  'BaKDEait']
+    generate_tables(methods=methods, outdir_name='tables/bayesian', with_uncertainty=True)
+
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'BaKDEait']  
+    generate_tables(methods=methods, outdir_name='tables/point', with_uncertainty=False)
+
+    methods = ['BaACC', 'BaACCT1',  'BaEMQ',  'BaEMQT1', 'BaKDEgau', 'BaKDEgauT1', 'BaKDEait', 'BaKDEaitT1']
+    generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
+
+    # LeQua 2022: T1B
+    # AE in  [0.01173,0.02799] SLD=0.01976 : we got KDEyML=0.0145(not opmin), EMQ=0.01192(optim)
+    # RAE in [0.87987,2.26462] SLD=1.18207 : we got KDEyML=1.33(not opmin)  ,
+
+    # LeQua 2024: T2
+    # AE in  [0.01274, 0.02097] KDEy=0.0136, SLD=0.0134 : we got KDEyML=0.025(not opmin), EMQ=0.01367(optim)
+    # RAE in [0.92173, 2.67505] KDEy=1.2016, SLD=1.1615 : we got KDEyML=2.39(not opmin)

@@ -6,37 +6,48 @@ from sklearn.linear_model import LogisticRegression
 
 from BayesianKDEy._bayeisan_kdey import BayesianKDEy
 from BayesianKDEy._bayesian_mapls import BayesianMAPLS
-from BayesianKDEy.commons import KDEyCLR, KDEyCLR2, KDEyCLR3
+from BayesianKDEy.commons import KDEyCLR
 from BayesianKDEy.logit_calibration import TemperatureScalingFromLogits
-from quapy.method.aggregative import CC, ACC, EMQ, DMy, KDEyML
+from quapy.method.aggregative import CC, PCC, ACC, EMQ, DMy, KDEyML
 from quapy.method.base import BaseQuantifier
 from quapy.method.confidence import AggregativeBootstrap, BayesianCC
 
 
-DATA_MODALITIES = ["tabular", "image"]
+DATA_MODALITIES = ["tabular", "image", "text"]
 
 def get_experimental_methods(data_modality):
     assert data_modality in DATA_MODALITIES, f'unrecognized {data_modality=}, valid ones are {DATA_MODALITIES=}'
 
     if data_modality == 'tabular':  # uci experiments
-        cls = LogisticRegression()
+        cls = LogisticRegression
         cls_hyper = {
             'classifier__C': np.logspace(-4, 4, 9),
             'classifier__class_weight': ['balanced', None]
         }
     elif data_modality == 'image':
-        cls = TemperatureScalingFromLogits(bias_corrected=True)  # Bias-Corrected Temperature Scaling
+        cls = lambda : TemperatureScalingFromLogits(bias_corrected=True)  # Bias-Corrected Temperature Scaling
         cls_hyper = {}
+    elif data_modality == 'text':
+        cls = LogisticRegression
+        cls_hyper = {
+            'classifier__C': np.logspace(-4, 4, 9),
+            'classifier__class_weight': ['balanced', None]
+        }
     # hdy_hyper = {'nbins': [3, 4, 5, 8, 9, 10, 12, 14, 16, 32], **cls_hyper}
     #work well for tabular and visual (dont know about cifar100 though, launching...)
     kdey_hyper = {'bandwidth': np.logspace(-2, 0, 10), **cls_hyper}
     kdey_hyper_clr = {'bandwidth': np.logspace(-1, 1, 10), **cls_hyper}
 
-    #yield BootsCC()
-    yield BayACC(classifier=cls, hyper_parameters=cls_hyper)
-    yield BayEMQ(classifier=cls, hyper_parameters=cls_hyper)
-    yield BayKDEyGau(classifier=cls, hyper_parameters=kdey_hyper)
-    yield BayKDEyAit(classifier=cls, hyper_parameters=kdey_hyper_clr)
+    yield BootsCC(classifier=cls(), hyper_parameters=cls_hyper)
+    yield BootsPCC(classifier=cls(), hyper_parameters=cls_hyper)
+    yield BayACC(classifier=cls(), hyper_parameters=cls_hyper)
+    yield BayACC(classifier=cls(), hyper_parameters=cls_hyper, temp_cal=False)
+    yield BayEMQ(classifier=cls(), hyper_parameters=cls_hyper)
+    yield BayEMQ(classifier=cls(), hyper_parameters=cls_hyper, temp_cal=False)
+    yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper)
+    yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper, temp_cal=False)
+    yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr)
+    yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr, temp_cal=False)
 
 
 # method descriptor logic
@@ -46,10 +57,12 @@ class MethodDescriptor(ABC):
                  name: str,
                  classifier: BaseEstimator,
                  hyper_parameters: dict,
+                 temp_cal: bool=True
                  ):
-        self.name = name
+        self.name = name + ("" if temp_cal else "T1")
         self.classifier = classifier
         self.hyper_parameters = hyper_parameters
+        self.temp_cal = temp_cal
 
     @abstractmethod
     def binary_only(self): ...
@@ -95,11 +108,23 @@ class BootsCC(MulticlassMethodDescriptor):
         return AggregativeBootstrap(quantifier, n_test_samples=1000, random_state=0)
 
 
+class BootsPCC(MulticlassMethodDescriptor):
+    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict):
+        assert hasattr(classifier, 'predict_proba'), 'the classifier is not probabilistic'
+        super().__init__(name='BoPCC', classifier=classifier, hyper_parameters=hyper_parameters)
+
+    def surrogate_quantifier(self):
+        return PCC(self.classifier)
+
+    def uncertainty_aware_quantifier(self, quantifier):
+        return AggregativeBootstrap(quantifier, n_test_samples=1000, random_state=0)
+
+
 # Bayesian approaches:
 # ------------------------------------------------------------
 class BayACC(MulticlassMethodDescriptor):
-    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict):
-        super().__init__(name='BaACC', classifier=classifier, hyper_parameters=hyper_parameters)
+    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict, temp_cal=True):
+        super().__init__(name='BaACC', classifier=classifier, hyper_parameters=hyper_parameters, temp_cal=temp_cal)
 
     def surrogate_quantifier(self):
         return ACC(self.classifier)
@@ -107,24 +132,24 @@ class BayACC(MulticlassMethodDescriptor):
     def uncertainty_aware_quantifier(self, quantifier):
         classifier = quantifier.classifier
         # despite the name, is actually a Bayesian variant of ACC
-        return BayesianCC(classifier, temperature=None, mcmc_seed=0)
+        return BayesianCC(classifier, temperature=None if self.temp_cal else 1., mcmc_seed=0)
 
 
 class BayEMQ(MulticlassMethodDescriptor):
-    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict):
-        super().__init__(name='BaEMQ', classifier=classifier, hyper_parameters=hyper_parameters)
+    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict, temp_cal=True):
+        super().__init__(name='BaEMQ', classifier=classifier, hyper_parameters=hyper_parameters, temp_cal=temp_cal)
 
     def surrogate_quantifier(self):
         return EMQ(self.classifier, exact_train_prev=False, val_split=5)
 
     def uncertainty_aware_quantifier(self, quantifier):
         classifier = quantifier.classifier
-        return BayesianMAPLS(classifier, prior='uniform', temperature=None, exact_train_prev=False)
+        return BayesianMAPLS(classifier, prior='uniform', temperature=None if self.temp_cal else 1., exact_train_prev=False)
 
 
 class BayKDEyGau(MulticlassMethodDescriptor):
-    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict):
-        super().__init__(name='BaKDEgau', classifier=classifier, hyper_parameters=hyper_parameters)
+    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict, temp_cal=True):
+        super().__init__(name='BaKDEgau', classifier=classifier, hyper_parameters=hyper_parameters, temp_cal=temp_cal)
 
     def surrogate_quantifier(self):
         return KDEyML(self.classifier)
@@ -132,12 +157,12 @@ class BayKDEyGau(MulticlassMethodDescriptor):
     def uncertainty_aware_quantifier(self, quantifier):
         classifier = quantifier.classifier
         bandwidth = quantifier.bandwidth
-        return BayesianKDEy(classifier, kernel='gaussian', temperature=None, mcmc_seed=0, bandwidth=bandwidth)
+        return BayesianKDEy(classifier, kernel='gaussian', temperature=None if self.temp_cal else 1., mcmc_seed=0, bandwidth=bandwidth)
 
 
 class BayKDEyAit(MulticlassMethodDescriptor):
-    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict):
-        super().__init__(name='BaKDEait', classifier=classifier, hyper_parameters=hyper_parameters)
+    def __init__(self, classifier: BaseEstimator, hyper_parameters: dict, temp_cal=True):
+        super().__init__(name='BaKDEait', classifier=classifier, hyper_parameters=hyper_parameters, temp_cal=temp_cal)
 
     def surrogate_quantifier(self):
         return KDEyCLR(self.classifier)
@@ -145,7 +170,7 @@ class BayKDEyAit(MulticlassMethodDescriptor):
     def uncertainty_aware_quantifier(self, quantifier):
         classifier = quantifier.classifier
         bandwidth = quantifier.bandwidth
-        return BayesianKDEy(classifier, kernel='aitchison', temperature=None, mcmc_seed=0, bandwidth=bandwidth)
+        return BayesianKDEy(classifier, kernel='aitchison', temperature=None if self.temp_cal else 1., mcmc_seed=0, bandwidth=bandwidth)
 
 
 #

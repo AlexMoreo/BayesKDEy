@@ -256,20 +256,10 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         return samples
 
     def _bayesian_numpyro(self, X_probs):
-        #print("bayesian_numpyro", X_probs.shape)
         kdes = self.mix_densities
-        # test_densities = np.asarray(
-        #     [self.pdf(kde_i, X_probs, self.kernel) for kde_i in kdes]
-        # )
         test_log_densities = np.asarray(
             [self.pdf(kde_i, X_probs, self.kernel, log_densities=True) for kde_i in kdes]
         )
-        #print(f'min={np.min(test_log_densities)}')
-        #print(f'max={np.max(test_log_densities)}')
-        #print("bayesian_numpyro", test_log_densities.shape)
-        #print("len kdes ", len(kdes))
-        # import sys
-        # sys.exit(0)
 
         n_classes = len(kdes)
         if isinstance(self.prior, str) and self.prior == 'uniform':

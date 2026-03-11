@@ -1,4 +1,5 @@
 from build.lib.quapy.data import LabelledCollection
+from error import mae
 from quapy.method.confidence import WithConfidenceABC
 from quapy.protocol import AbstractProtocol
 import numpy as np
@@ -39,7 +40,7 @@ def temp_calibration(method:WithConfidenceABC,
         coverage = 0
         amplitudes = []
         winklers = []
-        # errs = []
+        errs = []
 
         pbar = tqdm(enumerate(val_prot()), position=job_id, total=val_prot.total(), disable=not verbose)
 
@@ -54,26 +55,20 @@ def temp_calibration(method:WithConfidenceABC,
             if criterion=='winkler':
                 winkler = conf_region.mean_winkler_score(true_prev=prev, alpha=0.005)
             winklers.append(winkler)
+            errs.append(mae(prev, point_estim))
 
             # errs.append(qp.error.mae(prev, point_estim))
             pbar.set_description(
                 f'job={job_id} T={temp}: '
+                f'MAE={np.mean(errs):.4f}% '
                 f'coverage={coverage/(i+1)*100:.2f}% '
                 f'amplitude={np.mean(amplitudes)*100:.4f}% '
-                + f'winkler={np.mean(winklers):.4f}%' if criterion=='winkler' else ''
+                f'winkler={np.mean(winklers):.4f}%' if criterion=='winkler' else ''
             )
 
         mean_coverage = coverage / val_prot.total()
         mean_amplitude = np.mean(amplitudes)
         winkler_mean = np.mean(winklers) if criterion=='winkler' else None
-
-        # if verbose:
-        #     print(
-        #         f'Temperature={temp} got '
-        #         f'coverage={mean_coverage*100:.2f}% '
-        #         f'amplitude={mean_amplitude*100:.2f}% '
-        #         + f'winkler={winkler_mean:.4f}' if criterion == 'winkler' else ''
-        #     )
 
         return temp, mean_coverage, mean_amplitude, winkler_mean
 

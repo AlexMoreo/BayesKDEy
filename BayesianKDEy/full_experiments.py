@@ -21,6 +21,7 @@ def model_selection(dataset: DatasetHandler, point_quantifier: AggregativeQuanti
         # model selection
         if len(grid)>0:
             train, val_prot = dataset.get_train_valprot_for_modsel()
+            print(val_prot)
             mod_sel = GridSearchQ(
                 model=point_quantifier,
                 param_grid=grid,
@@ -61,8 +62,6 @@ def experiment(dataset: DatasetHandler, method: MethodDescriptor, hyper_path: Pa
         )
         print(f'{best_hyperparams_quant=}')
         point_estimator = method.surrogate_quantifier().set_params(**best_hyperparams_quant)
-
-        # return None
 
         t_init = time()
         uncertainty_quantifier = method.uncertainty_aware_quantifier(point_estimator)
@@ -144,7 +143,7 @@ if __name__ == '__main__':
 
     result_dir = Path('./results')
 
-    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler]
+    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler]
     for datagroup in datagroups:
         if filter_modality is not None and datagroup.data_modality() != filter_modality: continue
         for dataset in datagroup.iter():
@@ -166,19 +165,14 @@ if __name__ == '__main__':
                     result_path, experiment, dataset, method, hyper_path
                 )
 
-                if report is not None:
-
-                    print(f'dataset={dataset.name}, '
-                          f'method={method.name}: '
-                          f'mae={report["results"]["ae"].mean():.5f}, '
-                          f'W={report["results"]["sre"].mean():.5f}, '
-                          f'coverage={report["results"]["coverage-soft"].mean():.5f}, '
-                          f'coverage={report["results"]["coverage-hard"].mean():.5f}, '
-                          f'amplitude={report["results"]["amplitude"].mean():.5f}, ')
+                print(f'dataset={dataset.name}, '
+                      f'method={method.name}: '
+                      f'mae={report["results"]["ae"].mean():.5f}, '
+                      f'W={report["results"]["sre"].mean():.5f}, '
+                      f'coverage={report["results"]["coverage-soft"].mean():.5f}, '
+                      f'coverage={report["results"]["coverage-hard"].mean():.5f}, '
+                      f'amplitude={report["results"]["amplitude"].mean():.5f}, ')
 
 
-                else:
-
-                    print("REPAIR")
 
 

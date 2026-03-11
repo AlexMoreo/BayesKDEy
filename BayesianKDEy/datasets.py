@@ -5,6 +5,7 @@ from functools import lru_cache
 import numpy as np
 from pathlib import Path
 import quapy as qp
+from quapy.protocol import AbstractProtocol
 
 from commons import MockClassifierFromPosteriors
 from quapy.protocol import UPP
@@ -116,7 +117,7 @@ class DatasetHandler(ABC):
 
     @classmethod
     @abstractmethod
-    def data_modality(self):  ...
+    def data_modality(cls):  ...
 
 
 class VisualDataHandler(DatasetHandler):
@@ -218,32 +219,54 @@ class CIFAR100Handler(VisualDataHandler):
         return datasets_feat # + datasets
 
 
+class MaxIterProtocol(AbstractProtocol):
+    def __init__(self, protocol: AbstractProtocol, max_iter=None):
+        self.protocol = protocol
+        self.max_iter = max_iter
+
+    def __call__(self):
+        iter = self.max_iter
+        for x in self.protocol():
+            yield x
+            if iter is not None:
+                iter -= 1
+                if iter == 0:
+                    return
+
+    def total(self):
+        total_prot = self.protocol.total()
+        if self.max_iter is None:
+            return total_prot
+        return min(total_prot, self.max_iter)
+
 
 # LeQua multiclass tasks
 class LeQuaHandler(DatasetHandler):
 
-    DATASETS = ['LeQua2022', 'LeQua2024']
+    DATASETS = ['LeQua2022-T1B', 'LeQua2024-T2'] + ['LeQua2022', 'LeQua2024']
 
-    def __init__(self, name):
+    def __init__(self, name, max_val_samples=100, max_test_samples=100):
         super().__init__(name)
         self.sample_size = 1000
+        self.max_val_samples = max_val_samples
+        self.max_test_samples = max_test_samples
 
     def get_training(self):
         return self.dataset()[0]
 
     def get_train_testprot_for_eval(self):
         training, _, test_generator = self.dataset()
-        return training, test_generator
+        return training, MaxIterProtocol(test_generator, max_iter=self.max_test_samples)
 
     def get_train_valprot_for_modsel(self):
         training, val_generator, _ = self.dataset()
-        return training, val_generator
+        return training, MaxIterProtocol(val_generator, max_iter=self.max_val_samples)
 
     @lru_cache(maxsize=None)
     def dataset(self):
-        if self.name=='LeQua2022':
+        if self.name in ['LeQua2022-T1B', 'LeQua2022']:
             return qp.datasets.fetch_lequa2022(task='T1B')
-        elif self.name=='LeQua2024':
+        elif self.name in ['LeQua2024-T2', 'LeQua2024']:
             return qp.datasets.fetch_lequa2024(task='T2')
         else:
             raise ValueError(f'unexpected dataset name {self.name}; valid ones are {self.DATASETS}')
@@ -263,6 +286,12 @@ class LeQuaHandler(DatasetHandler):
     @classmethod
     def get_datasets(cls):
         return cls.DATASETS
+
+    @classmethod
+    def data_modality(cls):
+        return 'text'
+
+
 
 
 class UCIDatasetHandler(DatasetHandler, ABC):
@@ -301,7 +330,7 @@ class UCIDatasetHandler(DatasetHandler, ABC):
             yield cls(name)
 
     @classmethod
-    def data_modality(self):
+    def data_modality(cls):
         return 'tabular'
 
 

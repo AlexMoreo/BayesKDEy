@@ -15,7 +15,6 @@ from quapy.method.aggregative import KDEyML
 from quapy.functional import ILRtransformation
 from scipy.stats import entropy
 
-# RESULT_DIR = Path('results')
 
 
 # utils
@@ -43,25 +42,6 @@ def antagonistic_prevalence(p, strength=1):
     return p_ant
 
 
-"""
-class KDEyScaledB(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='gaussian'
-        )
-    
-    def aggregation_fit(self, classif_predictions, labels):
-        if not hasattr(self, '_changed'):
-            def scale_bandwidth(n_classes, beta=0.5):            
-                return self.bandwidth * np.power(n_classes, beta)
-            n_classes = len(set(y))
-            scaled = scale_bandwidth(n_classes)
-            print(f'bandwidth scaling: {self.bandwidth:.4f} => {scaled:.4f}')
-            self.bandwidth = scaled     
-            self._changed = True   
-        return super().aggregation_fit(classif_predictions, labels)
-"""
 class KDEyScaledB(KDEyML):
     def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
         super().__init__(
@@ -69,12 +49,14 @@ class KDEyScaledB(KDEyML):
             random_state=random_state, kernel='gaussian'
         )
 
+
 class KDEyFresh(KDEyML):
     def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
         super().__init__(
             classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
             random_state=random_state, kernel='gaussian'
         )
+
 
 class KDEyReduce(KDEyML):
     def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., n_components=10, random_state=None):
@@ -100,22 +82,6 @@ class KDEyCLR(KDEyML):
             classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
             random_state=random_state, kernel='aitchison'
         )
-
-class KDEyCLR2(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='aitchison'
-        )
-
-
-class KDEyCLR3(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='aitchison'
-        )
-
 
 
 class KDEyILR(KDEyML):
