@@ -27,7 +27,7 @@ def model_selection(dataset: DatasetHandler, point_quantifier: AggregativeQuanti
                 param_grid=grid,
                 protocol=val_prot,
                 refit=False,
-                n_jobs=-1,
+                n_jobs=qp.environ['N_JOBS'],
                 verbose=True
             ).fit(*train.Xy)
             best_params = mod_sel.best_params_
@@ -46,7 +46,7 @@ def temperature_calibration(dataset: DatasetHandler, uncertainty_quantifier):
             print('calibrating temperature')
             train, val_prot = dataset.get_train_valprot_for_modsel()
             temp_grid=[1., .5, 1.5, 2., 5., 10., 100., 1000.]
-            temperature = temp_calibration(uncertainty_quantifier, train, val_prot, temp_grid=temp_grid, n_jobs=-1, amplitude_threshold=1., criterion='winkler')
+            temperature = temp_calibration(uncertainty_quantifier, train, val_prot, temp_grid=temp_grid, n_jobs=-1, amplitude_threshold=1., criterion='winkler', lexicographic=False)
             uncertainty_quantifier.temperature = temperature
         else:
             temperature = uncertainty_quantifier.temperature
@@ -169,8 +169,8 @@ if __name__ == '__main__':
                       f'method={method.name}: '
                       f'mae={report["results"]["ae"].mean():.5f}, '
                       f'W={report["results"]["sre"].mean():.5f}, '
-                      f'coverage={report["results"]["coverage-soft"].mean():.5f}, '
-                      f'coverage={report["results"]["coverage-hard"].mean():.5f}, '
+                      f'coverage-soft={report["results"]["coverage-soft"].mean():.5f}, '
+                      f'coverage-hard={report["results"]["coverage-hard"].mean():.5f}, '
                       f'amplitude={report["results"]["amplitude"].mean():.5f}, ')
 
 

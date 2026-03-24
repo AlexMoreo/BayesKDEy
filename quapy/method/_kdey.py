@@ -1,4 +1,5 @@
 import numpy as np
+from numbers import Real
 from sklearn.base import BaseEstimator
 from sklearn.neighbors import KernelDensity
 
@@ -26,13 +27,13 @@ class KDEBase:
         :param bandwidth: either a string (see BANDWIDTH_METHOD) or a float
         :return: the bandwidth if the check is passed, or raises an exception for invalid values
         """
-        assert bandwidth in KDEBase.BANDWIDTH_METHOD or isinstance(bandwidth, float), \
+        assert bandwidth in KDEBase.BANDWIDTH_METHOD or isinstance(bandwidth, Real), \
             f'invalid bandwidth, valid ones are {KDEBase.BANDWIDTH_METHOD} or float values'
-        if isinstance(bandwidth, float):
+        if isinstance(bandwidth, Real):
             #assert kernel!='gaussian' or (0 < bandwidth < 1),  \
             #    ("the bandwidth for a Gaussian kernel in KDEy should be in (0,1), "
             #     "since this method models the unit simplex")
-            pass
+            bandwidth = float(bandwidth)
         return bandwidth
 
     @classmethod
@@ -55,11 +56,8 @@ class KDEBase:
         :param kernel: the kernel (valid ones are in KDEBase.KERNELS)
         :return: a scikit-learn's KernelDensity object
         """
-        if kernel == 'aitchison':
-            X = self.clr_transform(X)
-        elif kernel == 'ilr':
-            X = self.ilr_transform(X)
-
+        X = self.transform_posteriors(X, kernel)
+        bandwidth = self.effective_bandwidth(bandwidth, kernel)
         return KernelDensity(bandwidth=bandwidth).fit(X)
 
     def pdf(self, kde, X, kernel, log_densities=False):
@@ -72,11 +70,7 @@ class KDEBase:
         :param kernel: the kernel (valid ones are in KDEBase.KERNELS)
         :return: np.ndarray with the densities
         """
-        if kernel == 'aitchison':
-            X = self.clr_transform(X)
-        elif kernel == 'ilr':
-            X = self.ilr_transform(X)
-
+        X = self.transform_posteriors(X, kernel)
         log_density = kde.score_samples(X)
         if log_densities:
             return log_density
@@ -104,6 +98,30 @@ class KDEBase:
 
             class_cond_X.append(selX)
         return [self.get_kde_function(X_cond_yi, bandwidth, kernel) for X_cond_yi in class_cond_X]
+
+    def transform_posteriors(self, X, kernel):
+        if kernel in {'aitchison', 'ilr'}:
+            X = self.shrink_posteriors(X)
+        if kernel == 'aitchison':
+            return self.clr_transform(X)
+        elif kernel == 'ilr':
+            return self.ilr_transform(X)
+        return X
+
+    def shrink_posteriors(self, X):
+        shrinkage = getattr(self, 'shrinkage', 0.0)
+        if shrinkage <= 0:
+            return X
+        X = np.asarray(X)
+        n_classes = X.shape[-1]
+        uniform = np.full(n_classes, 1.0 / n_classes, dtype=X.dtype)
+        return (1.0 - shrinkage) * X + shrinkage * uniform
+
+    def effective_bandwidth(self, bandwidth, kernel):
+        shrinkage = getattr(self, 'shrinkage', 0.0)
+        if shrinkage > 0 and kernel in {'aitchison', 'ilr'} and isinstance(bandwidth, Real):
+            return (1.0 - shrinkage) * float(bandwidth)
+        return bandwidth
 
     def clr_transform(self, X):
         if not hasattr(self, 'clr'):
@@ -153,18 +171,32 @@ class KDEyML(AggregativeSoftQuantifier, KDEBase):
         for `k`); or as a tuple (X,y) defining the specific set of data to use for validation.
     :param bandwidth: float, the bandwidth of the Kernel
     :param kernel: kernel of KDE, valid ones are in KDEBase.KERNELS
+    :param shrinkage: amount of shrinkage towards the uniform distribution to apply before
+        Aitchison/ILR transformations. Must be in ``[0,1)``. A value of ``0`` leaves the
+        posteriors unchanged. For Aitchison/ILR kernels, numeric bandwidths are internally
+        rescaled by the factor ``(1 - shrinkage)``.
     :param random_state: a seed to be set before fitting any base quantifier (default None)
     """
 
     def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=0.1, kernel='gaussian',
-                 random_state=None):
+                 shrinkage=0.0, random_state=None):
         super().__init__(classifier, fit_classifier, val_split)
         self.bandwidth = KDEBase._check_bandwidth(bandwidth, kernel)
         self.kernel = self._check_kernel(kernel)
+        assert 0 <= shrinkage < 1, 'shrinkage must be in [0,1)'
+        assert self.kernel != 'gaussian' or shrinkage == 0, \
+            'shrinkage is only supported for Aitchison/ILR kernels'
+        self.shrinkage = float(shrinkage)
         self.random_state=random_state
 
     def aggregation_fit(self, classif_predictions, labels):
-        self.mix_densities = self.get_mixture_components(classif_predictions, labels, self.classes_, self.bandwidth, self.kernel)
+        self.mix_densities = self.get_mixture_components(
+            classif_predictions,
+            labels,
+            self.classes_,
+            self.bandwidth,
+            self.kernel,
+        )
         return self
 
     def aggregate(self, posteriors: np.ndarray):
@@ -178,13 +210,15 @@ class KDEyML(AggregativeSoftQuantifier, KDEBase):
         with qp.util.temp_seed(self.random_state):
             epsilon = 1e-12
             n_classes = len(self.mix_densities)
-            if n_classes>=30:
-                # new version: improves numerical stability with logsumexp, at the cost of optimization efficiency.
-                # needed if the number of classes is large (approx >= 30) because densities tend to grow exponentially
+            if (self.kernel != 'gaussian' and n_classes >= 20) or n_classes >= 30:
+                # improves numerical stability with logsumexp, at the cost of optimization efficiency.
+                # enabled earlier for Aitchison/CLR KDEs, since their densities can become numerically tiny
+                # already in moderately large multiclass problems.
                 test_log_densities = [self.pdf(kde_i, posteriors, self.kernel, log_densities=True) for kde_i in self.mix_densities]
 
                 def neg_loglikelihood(prev):
-                    prev = np.clip(prev, epsilon, 1.0)
+                    #prev = np.clip(prev, epsilon, 1.0)
+                    prev = qp.error.smooth(prev, eps=epsilon)
                     test_loglikelihood = logsumexp(np.log(prev)[:,None] + test_log_densities, axis=0)
                     return -np.sum(test_loglikelihood)
             else:
@@ -412,4 +446,3 @@ class KDEyCS(AggregativeSoftQuantifier):
             return partA + partB #+ partC
 
         return F.optim_minimize(divergence, n)
-

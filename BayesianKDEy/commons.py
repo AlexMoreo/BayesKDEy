@@ -42,47 +42,21 @@ def antagonistic_prevalence(p, strength=1):
     return p_ant
 
 
-class KDEyScaledB(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='gaussian'
-        )
-
-
-class KDEyFresh(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='gaussian'
-        )
-
-
-class KDEyReduce(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., n_components=10, random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='gaussian'
-        )
-        self.n_components=n_components
-
-    def aggregation_fit(self, classif_predictions, labels):
-        self.pca = PCA(n_components=self.n_components)
-        classif_predictions = self.pca.fit_transform(classif_predictions)
-        return super().aggregation_fit(classif_predictions, labels)
-
-    def aggregate(self, posteriors: np.ndarray):
-        posteriors = self.pca.transform(posteriors)
-        return super().aggregate(posteriors)
-    
-
 class KDEyCLR(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
+    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., shrinkage=0., random_state=None):
         super().__init__(
             classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='aitchison'
+            random_state=random_state, kernel='aitchison', shrinkage=shrinkage,
         )
+        
 
+class KDEyCLRShrink(KDEyML):
+    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., shrinkage=0., random_state=None):
+        super().__init__(
+            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
+            random_state=random_state, kernel='aitchison', shrinkage=shrinkage,
+        )
+        
 
 class KDEyILR(KDEyML):
     def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):

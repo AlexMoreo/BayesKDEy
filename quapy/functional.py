@@ -669,7 +669,7 @@ class CompositionalTransformation(ABC):
     @abstractmethod
     def inverse(self, Z): ...
 
-    EPSILON=1e-6
+    EPSILON=1e-12
 
 
 class CLRtransformation(CompositionalTransformation):

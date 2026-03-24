@@ -4,20 +4,18 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from copy import deepcopy as cp
 import quapy as qp
-from BayesianKDEy.commons import KDEyReduce
 from BayesianKDEy.full_experiments import model_selection
 from BayesianKDEy.methods import get_experimental_methods
 from _bayeisan_kdey import BayesianKDEy
 from _bayesian_mapls import BayesianMAPLS
-from commons import experiment_path, KDEyCLR, MockClassifierFromPosteriors, KDEyScaledB, KDEyFresh
+from commons import experiment_path, KDEyCLR, MockClassifierFromPosteriors
 # import datasets
 from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler
-from method.confidence import ConfidenceIntervals
+from quapy.method.confidence import ConfidenceIntervals
 from temperature_calibration import temp_calibration
-from build.lib.quapy.data import LabelledCollection
 from quapy.method.aggregative import DistributionMatchingY as DMy, AggregativeQuantifier, EMQ, CC
 from quapy.model_selection import GridSearchQ
-from quapy.data import Dataset
+from quapy.data import Dataset, LabelledCollection
 from quapy.method.confidence import BayesianCC, AggregativeBootstrap
 from quapy.method.aggregative import KDEyML, ACC
 from quapy.protocol import UPP
@@ -39,7 +37,7 @@ def experiment(dataset: DatasetHandler,
         best_hyperparams_quant, hyper_scores = qp.util.pickled_resource(
             hyper_choice_path, model_selection, dataset, cp(point_quantifier), grid
         )
-        print(f'{best_hyperparams_quant=}')
+        print(f'{best_hyperparams_quant=}, refitting classifier')
         point_quantifier = cp(point_quantifier).set_params(**best_hyperparams_quant)
 
         t_init = time()
@@ -115,6 +113,7 @@ if __name__ == '__main__':
                 if filter_method is not None and quant_name != filter_method: continue
                 if method.binary_only() and not dataset.is_binary():
                     continue
+                
 
                 print(f'dataset={dataset.name} method={quant_name}')
 

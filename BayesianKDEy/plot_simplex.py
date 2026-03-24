@@ -1,21 +1,32 @@
 import os
-import pickle
 from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 from scipy.stats import gaussian_kde
-from sklearn.preprocessing import MinMaxScaler
 
-from BayesianKDEy.commons import antagonistic_prevalence, in_simplex
-from method.confidence import (ConfidenceIntervals as CI,
+from BayesianKDEy.commons import in_simplex
+from quapy.method.confidence import (ConfidenceIntervals as CI,
                                ConfidenceIntervalsCLR as CICLR,
                                ConfidenceIntervalsILR as CIILR,
                                ConfidenceEllipseSimplex as CE,
                                ConfidenceEllipseCLR as CLR,
                                ConfidenceEllipseILR as ILR)
 
+
+SIMPLEX_YMAX = np.sqrt(3) / 2
+SIMPLEX_BOUNDS = (-0.2, 1.2, -0.2, SIMPLEX_YMAX + 0.2)
+SIMPLEX_TRIANGLE = np.array([[0, 0], [1, 0], [0.5, SIMPLEX_YMAX], [0, 0]])
+
+
+def simplex_mesh(resolution):
+    x_min, x_max, y_min, y_max = SIMPLEX_BOUNDS
+    xs = np.linspace(x_min, x_max, resolution)
+    ys = np.linspace(y_min, y_max, resolution)
+    grid_x, grid_y = np.meshgrid(xs, ys)
+    pts_bary = barycentric_from_xy(grid_x, grid_y)
+    return xs, ys, grid_x, grid_y, pts_bary
 
 
 def get_region_colormap(name="blue", alpha=0.40):
@@ -218,10 +229,9 @@ def plot_prev_points_matplot(points):
 # -------- new function
 
 def cartesian(p):
-    dim = p.shape[-1]
     p = np.atleast_2d(p)
     x = p[:, 1] + p[:, 2] * 0.5
-    y = p[:, 2] * np.sqrt(3) / 2
+    y = p[:, 2] * SIMPLEX_YMAX
     return x, y
 
 
@@ -236,11 +246,7 @@ def barycentric_from_xy(x, y):
 
 
 def plot_regions(ax, region_layers, resolution, confine):
-    xs = np.linspace(-0.2, 1.2, resolution)
-    ys = np.linspace(-0.2, np.sqrt(3)/2 + 0.2, resolution)
-    grid_x, grid_y = np.meshgrid(xs, ys)
-
-    pts_bary = barycentric_from_xy(grid_x, grid_y)
+    xs, ys, grid_x, grid_y, pts_bary = simplex_mesh(resolution)
 
     if confine:
         mask_simplex = np.all(pts_bary >= 0, axis=-1)
@@ -282,16 +288,12 @@ def plot_density(
     alpha=1,
     high_contrast=True  # maps the density values to [0,1] to enhance visualization with the cmap
 ):
-    xs = np.linspace(-0.2, 1.2, resolution)
-    ys = np.linspace(-0.2, np.sqrt(3)/2 + 0.2, resolution)
-    grid_x, grid_y = np.meshgrid(xs, ys)
+    xs, ys, grid_x, grid_y, pts_bary = simplex_mesh(resolution)
 
     white_to_color = LinearSegmentedColormap.from_list(
         "white_to_color",
         ["white", densecolor]
     )
-
-    pts_bary = barycentric_from_xy(grid_x, grid_y)
 
     density = np.zeros(grid_x.shape)
     flat_pts = pts_bary.reshape(-1, 3)
@@ -343,13 +345,12 @@ def plot_simplex(
         plot_points(ax, point_layers)
 
     # simplex edges
-    triangle = np.array([[0,0],[1,0],[0.5,np.sqrt(3)/2],[0,0]])
-    ax.plot(triangle[:,0], triangle[:,1], color="black")
+    ax.plot(SIMPLEX_TRIANGLE[:, 0], SIMPLEX_TRIANGLE[:, 1], color="black")
 
     # labels
     ax.text(-0.05, -0.05, "Y=1", ha="right", va="top")
     ax.text(1.05, -0.05, "Y=2", ha="left", va="top")
-    ax.text(0.5, np.sqrt(3)/2 + 0.05, "Y=3", ha="center", va="bottom")
+    ax.text(0.5, SIMPLEX_YMAX + 0.05, "Y=3", ha="center", va="bottom")
 
     ax.set_aspect("equal")
     ax.axis("off")

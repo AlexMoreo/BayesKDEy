@@ -197,8 +197,23 @@ def plot_coverage_vs_amplitude(
 
 def nicer_method(name:str):
     replacements = {
-        'BaKDEait': r'BaKDE$^{(\mathrm{Ait})}$',
-        'BaKDEgau': r'BaKDE$^{(\mathrm{Gau})}$'
+        'BaKDEaitShrink': r'BaKDEy(Ait-$\lambda$)',
+        'BaKDEait': r'BaKDEy(Ait)',
+        'BaKDEgau': r'BaKDEy(Gau)',
+        'Tl': r'TL',
+        'T1': r'$^{T=1}$',
+        'Tw': r'$^{T=T^*}$',
+        'KDEyML': r'KDEy(Gau)',
+        'KDEyCLRShrink': r'KDEy(Ait-$\lambda$)',
+        'KDEyCLR': r'KDEy(Ait)',
+        'KDEyAitS0.00': r'KDEy(Ait-$\lambda=0.00$)',
+        'KDEyAitS0.01': r'KDEy(Ait-$\lambda=0.01$)',
+        'KDEyAitS0.25': r'KDEy(Ait-$\lambda=0.25$)',
+        'KDEyAitS0.50': r'KDEy(Ait-$\lambda=0.50$)',
+        'KDEyAitS0.75': r'KDEy(Ait-$\lambda=0.75$)',
+        'KDEyAitS0.90': r'KDEy(Ait-$\lambda=0.90$)',
+        'KDEyAitS0.99': r'KDEy(Ait-$\lambda=0.99$)',        
+        'new':''
     }
     for k, v in replacements.items():
         name = name.replace(k,v)
@@ -225,7 +240,7 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
     tr_size   = {}
     tr_prev   = {}
 
-    dataset_class = dataset_class or [LeQuaHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler] 
+    dataset_class = dataset_class or [LeQuaHandler, UCIMulticlassHandler, CIFAR100Handler, VisualDataHandler ]  
 
     dataset_order = []
     dataset_modality = []
@@ -338,7 +353,7 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
                 latex.format.configuration.lower_is_better = True
                 latex.format.configuration.stat_test = 'wilcoxon'
                 #latex.format.configuration.stat_test = None
-                latex.format.configuration.show_std = True
+                #latex.format.configuration.show_std = True
                 latex.format.configuration.mean_prec = 4
                 latex.format.configuration.with_mean = False
 
@@ -369,7 +384,7 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
                     )
                 )
 
-            latex.format.configuration.resizebox=.6
+            latex.format.configuration.resizebox=.5
             latex.latexPDF(pdf_path=f'{result_dir}/{outdir_name}/{latex.name}.pdf')
 
 
@@ -403,17 +418,41 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
 #)
 
 
-#print('RESTITUIR EL WILCOXON')
-
 if __name__ == '__main__':
-    methods = ['BoCC', 'BoPCC', 'BaACC', 'BaEMQ', 'BaKDEgau',  'BaKDEait']
-    generate_tables(methods=methods, outdir_name='tables/bayesian', with_uncertainty=True)
 
-    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'BaKDEait']  
+    # notational conventions:
+    # posfix=new, only for Bayesian KDE variats, is an improved implementation affecting the prior
+    # posfix=Tw, temperature calibration with a Winkler score criterio (with the proper alpha=0.05)
+    # posfix=T1, without temperature calibration, i.e., with default T=1
+    # bayesian methods with no posfix correspond to temperature calibration with improper alpha = 0.005
+
+    
+
+    #methods = ['BaACCT1', 'BaEMQT1', 'BaKDEgauT1','BaKDEgauT1new', 'BaKDEaitT1','BaKDEaitT1new',]
+    #generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
+
+    #methods = ['BoCC', 'BoPCC', 'BaACC', 'BaEMQ', 'BaKDEgau',  'BaKDEait']
+    #generate_tables(methods=methods, outdir_name='tables/bayesian', with_uncertainty=True)
+
+    #methods = ['BaACC', 'BaACCT1','BaACCTw',  'BaEMQ',  'BaEMQT1','BaEMQTw', 'BaKDEgau', 'BaKDEgauT1','BaKDEgauTw', 'BaKDEait', 'BaKDEaitTw','BaKDEaitShrinkT1','BaKDEaitShrinkTw']
+    #generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
+    
+    
+    methods = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1new',  'BaKDEaitT1new', 'BaKDEaitShrinkT1']    
+    generate_tables(methods=methods, outdir_name='tables/bayesianT1', with_uncertainty=True)
+
+    methods = ['BoCC', 'BoPCC', 'BaACCTw', 'BaEMQTw', 'BaKDEgauTw',  'BaKDEaitTw',  'BaKDEaitShrinkTw']
+    generate_tables(methods=methods, outdir_name='tables/bayesianTcal', with_uncertainty=True)
+
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink']     
     generate_tables(methods=methods, outdir_name='tables/point', with_uncertainty=False)
 
-    methods = ['BaACC', 'BaACCT1',  'BaEMQ',  'BaEMQT1', 'BaKDEgau', 'BaKDEgauT1', 'BaKDEait', 'BaKDEaitT1']
-    generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
+    methods = ['KDEyCLRShrink', 'BaKDEaitShrinkT1', 'BaKDEaitShrinkTw']
+    generate_tables(methods=methods, outdir_name='tables/calibration_check', with_uncertainty=False)
+
+    #methods = [f'KDEyAitS{x:.2f}' for x in [0.99, 0.9, 0.75, 0.5, 0.25, 0.01, 0.00][::-1]] + ['KDEyML' ]
+    #generate_tables(methods=methods, dataset_class=[LeQuaHandler], outdir_name='tables/shrinkage', with_uncertainty=False)
+
 
     # LeQua 2022: T1B
     # AE in  [0.01173,0.02799] SLD=0.01976 : we got KDEyML=0.0145(not opmin), EMQ=0.01192(optim)

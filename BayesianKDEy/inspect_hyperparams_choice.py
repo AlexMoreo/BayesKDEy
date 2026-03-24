@@ -1,7 +1,7 @@
 import os.path
 
 from BayesianKDEy.datasets import UCIMulticlassHandler, LeQuaHandler, VisualDataHandler, CIFAR100Handler
-from BayesianKDEy.methods import  BayKDEyAit
+from BayesianKDEy.methods import  *
 from pathlib import Path
 import pickle
 import numpy as np
@@ -30,12 +30,13 @@ def plot_bandwidth_scores(score_dict, title=""):
 
 # method = BayKDEyAit()
 
-hyper_path = Path('./results/hyperparams/image')
+hyper_path = Path('./results/hyperparams/text')
 surrogate_quantifier_name = 'KDEyCLR'
+
 
 band_choices = []
 dataset_scores = {}
-for dataset_handler in [VisualDataHandler]: #, UCIMulticlassHandler]:
+for dataset_handler in [LeQuaHandler]: #, UCIMulticlassHandler]:
     for dataset in dataset_handler.iter():
         print(dataset.name)
         path = hyper_path / f'{dataset.name}__{surrogate_quantifier_name}.pkl'
@@ -59,7 +60,7 @@ for b, count in counter.items():
 print(f'maximum = {max(b for b,count in counter.items() if count>0)}')
 print(f'minimum = {min(b for b,count in counter.items() if count>0)}')
 
-v = np.linspace(0.05, 2, 10)
+v = np.logspace(-1, 1, 10)
 print(v)
 # npoints = 11
 # v = np.linspace(-1,1,npoints)
