@@ -56,6 +56,14 @@ class KDEyCLRShrink(KDEyML):
             classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
             random_state=random_state, kernel='aitchison', shrinkage=shrinkage,
         )
+
+
+class KDEyCLRShrink2(KDEyML):
+    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., shrinkage=0., random_state=None):
+        super().__init__(
+            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
+            random_state=random_state, kernel='aitchison', shrinkage=shrinkage,
+        )
         
 
 class KDEyILR(KDEyML):

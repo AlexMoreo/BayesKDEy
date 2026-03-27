@@ -3,8 +3,8 @@ from copy import deepcopy as cp
 import quapy as qp
 from BayesianKDEy.methods import get_experimental_methods, MethodDescriptor
 from commons import experiment_path
-from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler
-from method.confidence import ConfidenceIntervals
+from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler
+from quapy.method.confidence import ConfidenceIntervals
 from temperature_calibration import temp_calibration
 from quapy.method.aggregative import AggregativeQuantifier
 from quapy.model_selection import GridSearchQ
@@ -143,7 +143,7 @@ if __name__ == '__main__':
 
     result_dir = Path('./results')
 
-    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler]
+    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler, TwitterHandler]
     for datagroup in datagroups:
         if filter_modality is not None and datagroup.data_modality() != filter_modality: continue
         for dataset in datagroup.iter():

@@ -11,6 +11,7 @@ from commons import MockClassifierFromPosteriors
 from quapy.protocol import UPP
 from quapy.data import LabelledCollection
 from quapy.method.aggregative import EMQ
+from quapy.data.datasets import LEQUA2022_SAMPLE_SIZE, LEQUA2024_SAMPLE_SIZE
 
 
 
@@ -274,12 +275,15 @@ class CachedProtocol(AbstractProtocol):
 # LeQua multiclass tasks
 class LeQuaHandler(DatasetHandler):
 
-    #DATASETS = ['LeQua2022-T1A', 'LeQua2022-T1B', 'LeQua2024-T1', 'LeQua2024-T2'] 
-    DATASETS = ['LeQua2022-T1B', 'LeQua2024-T2']
+    DATASETS = ['LeQua2022-T1A', 'LeQua2022-T1B', 'LeQua2024-T1', 'LeQua2024-T2'] 
+    #DATASETS = ['LeQua2022-T1B', 'LeQua2024-T2']
 
     def __init__(self, name, max_val_samples=100, max_test_samples=100):
-        super().__init__(name)
-        self.sample_size = 1000
+        super().__init__(name)        
+
+        lequaYear, task = name.split('-')
+        assert lequaYear in ['LeQua2022', 'LeQua2024'], 'unrecognized LeQua task'
+        self.sample_size = LEQUA2022_SAMPLE_SIZE[task] if lequaYear=='LeQua2022' else LEQUA2024_SAMPLE_SIZE[task]
         self.max_val_samples = max_val_samples
         self.max_test_samples = max_test_samples
 
@@ -332,6 +336,63 @@ class LeQuaHandler(DatasetHandler):
     def data_modality(cls):
         return 'text'
 
+
+class TwitterHandler(DatasetHandler):
+
+    DATASETS = qp.datasets.TWITTER_SENTIMENT_DATASETS_TEST
+
+    def __init__(self, name, sample_size=100, n_val_samples=100, n_test_samples=100, min_df=5, random_state=0):
+        super().__init__(name)
+        self.sample_size = sample_size
+        self.n_val_samples = n_val_samples
+        self.n_test_samples = n_test_samples
+        self.min_df = min_df
+        self.random_state = random_state
+
+    def get_training(self):
+        dataset_mod_sel, dataset_eval = self.dataset()
+        return dataset_eval.training
+
+    def get_train_testprot_for_eval(self):
+        _, dataset_eval = self.dataset()
+        train, test = dataset_eval.train_test
+        test_prot = UPP(test, sample_size=self.sample_size, repeats=self.n_test_samples, random_state=self.random_state)
+        return train, test_prot
+
+    def get_train_valprot_for_modsel(self):
+        dataset_mod_sel, _ = self.dataset()
+        train, val = dataset_mod_sel.train_test
+        val_prot = UPP(val, sample_size=self.sample_size, repeats=self.n_val_samples, random_state=self.random_state)
+        return train, val_prot
+
+    @lru_cache(maxsize=None)
+    def dataset(self):
+        if self.name in TwitterHandler.DATASETS:
+            dataset_mod_sel = qp.datasets.fetch_twitter(self.name, for_model_selection=True, min_df=self.min_df, pickle=True)
+            dataset_eval = qp.datasets.fetch_twitter(self.name, for_model_selection=False, min_df=self.min_df, pickle=True)            
+        else:
+            raise ValueError(f'unexpected dataset name {self.name}; valid ones are {self.DATASETS}')
+        return dataset_mod_sel, dataset_eval
+
+    def __repr__(self):
+        return self.name
+
+    @classmethod
+    def iter(cls):
+        for name in cls.DATASETS:
+            yield cls(name)
+
+    @classmethod
+    def is_binary(self):
+        return False
+
+    @classmethod
+    def get_datasets(cls):
+        return cls.DATASETS
+
+    @classmethod
+    def data_modality(cls):
+        return 'text'
 
 
 class UCIDatasetHandler(DatasetHandler, ABC):
@@ -391,6 +452,37 @@ class UCIMulticlassHandler(UCIDatasetHandler):
     @classmethod
     def is_binary(self):
         return False
+
+
+
+class UCIMulticlassSmallHandler(UCIMulticlassHandler):
+
+    DATASETS = ['mhr-red', 'phishing-red', 'cmc-red', 'yeast-red', 'obesity-red', 'image_seg-red', 'molecular-red', 'abalone-red']
+
+    @lru_cache(maxsize=None)
+    def dataset(self):
+        real_name = self.name.replace('-red', '')
+        dataset = qp.datasets.fetch_UCIMulticlassDataset(real_name, min_class_support=0.01)
+        training, test = dataset.train_test
+        proper_training, val = training.split_stratified(train_prop=0.6, random_state=self.random_state)
+        return proper_training, val, test
+
+
+    def get_training(self):
+        training, val, test = self.dataset()
+        return training
+
+    def get_train_testprot_for_eval(self):
+        training, val, test = self.dataset()
+        test_generator = qp.protocol.UPP(test, sample_size=self.sample_size, repeats=self.n_test_samples,
+                                         random_state=self.random_state)
+        return training, test_generator
+
+    def get_train_valprot_for_modsel(self):
+        training, val, test = self.dataset()
+        val_generator = qp.protocol.UPP(val, sample_size=self.sample_size, repeats=self.n_val_samples,
+                                        random_state=self.random_state)
+        return training, val_generator
 
 
 class UCIBinaryHandler(DatasetHandler):

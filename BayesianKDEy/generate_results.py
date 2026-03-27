@@ -9,7 +9,7 @@ from glob import glob
 from pathlib import Path
 import quapy as qp
 # from BayesianKDEy.commons import RESULT_DIR, experiment_path
-from BayesianKDEy.datasets import LeQuaHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler
+from BayesianKDEy.datasets import LeQuaHandler, TwitterHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, UCIMulticlassSmallHandler
 from quapy.error import dist_aitchison
 from quapy.method.confidence import ConfidenceIntervals, ConfidenceIntervalsILR, ConfidenceIntervalsCLR
 from quapy.method.confidence import ConfidenceEllipseSimplex, ConfidenceEllipseCLR, ConfidenceEllipseILR, ConfidenceIntervals, ConfidenceRegionABC
@@ -234,13 +234,26 @@ def nicer_data(name:str):
     return name
 
 
+DATASET_HANDLERS = [LeQuaHandler, TwitterHandler, UCIMulticlassHandler, UCIMulticlassSmallHandler, CIFAR100Handler, VisualDataHandler]  
+
+
+def get_datasets_stats():
+    data_stats = {}
+    for handler in DATASET_HANDLERS:
+        for dataset in handler.iter():
+            train = dataset.get_training()
+            data_stats[dataset.name]={
+                'n_classes': train.n_classes,
+                'tr_size': len(train),
+                'tr_prev': F.strprev(train.prevalence())
+            }
+    return data_stats
+
+
 def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_dir='./results', outdir_name='tables'):
     table = defaultdict(list)
-    n_classes = {}
-    tr_size   = {}
-    tr_prev   = {}
 
-    dataset_class = dataset_class or [LeQuaHandler, UCIMulticlassHandler, CIFAR100Handler, VisualDataHandler ]  
+    dataset_class = dataset_class or DATASET_HANDLERS
 
     dataset_order = []
     dataset_modality = []
@@ -248,11 +261,9 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
         for dataset in handler.iter():
             dataset_order.append(dataset.name)
             dataset_modality.append(dataset.data_modality())
-            train = dataset.get_training()
-            n_classes[dataset.name] = train.n_classes
-            tr_size[dataset.name] = len(train)
-            tr_prev[dataset.name] = F.strprev(train.prevalence())
 
+    data_stats_path = f'{result_dir}/tables/dataet_stats.pkl'
+    data_stats = qp.util.pickled_resource(data_stats_path, get_datasets_stats)
 
     evaluation_dir = f'{result_dir}/evaluation/*/*.pkl'
 
@@ -336,8 +347,14 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
             pv = pd.pivot_table(
                 df, index='dataset', columns='method', values=column, margins=True
             )
-            pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
-            pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
+            #pv['n_classes'] = pv.index.map(n_classes).astype('Int64')
+            #pv['tr_size'] = pv.index.map(tr_size).astype('Int64')
+
+            stats = pd.DataFrame.from_dict(data_stats, orient='index')
+            pv['n_classes'] = pv.index.map(stats['n_classes']).astype('Int64')
+            pv['tr_size'] = pv.index.map(stats['tr_size']).astype('Int64')
+            #pv['tr_prev'] = pv.index.map(stats['tr_prev'])
+
             #pv['tr-prev'] = pv.index.map(tr_prev)
             pv = pv.drop(columns=[col for col in pv.columns if col == "All" or col[-1]=='All'])
             print(f'{column=}')
@@ -384,7 +401,7 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
                     )
                 )
 
-            latex.format.configuration.resizebox=.5
+            latex.format.configuration.resizebox=.7
             latex.latexPDF(pdf_path=f'{result_dir}/{outdir_name}/{latex.name}.pdf')
 
 
@@ -437,18 +454,17 @@ if __name__ == '__main__':
     #methods = ['BaACC', 'BaACCT1','BaACCTw',  'BaEMQ',  'BaEMQT1','BaEMQTw', 'BaKDEgau', 'BaKDEgauT1','BaKDEgauTw', 'BaKDEait', 'BaKDEaitTw','BaKDEaitShrinkT1','BaKDEaitShrinkTw']
     #generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
     
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink', 'KDEyCLRShrink2']     
+    generate_tables(methods=methods, outdir_name='tables/point', with_uncertainty=False)
     
     methods = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1new',  'BaKDEaitT1new', 'BaKDEaitShrinkT1']    
-    generate_tables(methods=methods, outdir_name='tables/bayesianT1', with_uncertainty=True)
+    #generate_tables(methods=methods, outdir_name='tables/bayesianT1', with_uncertainty=True)
 
     methods = ['BoCC', 'BoPCC', 'BaACCTw', 'BaEMQTw', 'BaKDEgauTw',  'BaKDEaitTw',  'BaKDEaitShrinkTw']
-    generate_tables(methods=methods, outdir_name='tables/bayesianTcal', with_uncertainty=True)
-
-    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink']     
-    generate_tables(methods=methods, outdir_name='tables/point', with_uncertainty=False)
+    #generate_tables(methods=methods, outdir_name='tables/bayesianTcal', with_uncertainty=True)
 
     methods = ['KDEyCLRShrink', 'BaKDEaitShrinkT1', 'BaKDEaitShrinkTw']
-    generate_tables(methods=methods, outdir_name='tables/calibration_check', with_uncertainty=False)
+    #generate_tables(methods=methods, outdir_name='tables/calibration_check', with_uncertainty=False)
 
     #methods = [f'KDEyAitS{x:.2f}' for x in [0.99, 0.9, 0.75, 0.5, 0.25, 0.01, 0.00][::-1]] + ['KDEyML' ]
     #generate_tables(methods=methods, dataset_class=[LeQuaHandler], outdir_name='tables/shrinkage', with_uncertainty=False)

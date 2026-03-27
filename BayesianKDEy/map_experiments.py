@@ -10,7 +10,7 @@ from _bayeisan_kdey import BayesianKDEy
 from _bayesian_mapls import BayesianMAPLS
 from commons import experiment_path, KDEyCLR, MockClassifierFromPosteriors
 # import datasets
-from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler
+from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler, UCIMulticlassSmallHandler
 from quapy.method.confidence import ConfidenceIntervals
 from temperature_calibration import temp_calibration
 from quapy.method.aggregative import DistributionMatchingY as DMy, AggregativeQuantifier, EMQ, CC
@@ -100,7 +100,7 @@ if __name__ == '__main__':
     result_dir = Path('./results')
 
     reports = defaultdict(list)
-    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler]
+    datagroups = [UCIMulticlassSmallHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler, TwitterHandler]
     for datagroup in datagroups:
         if filter_modality is not None and datagroup.data_modality() != filter_modality: continue
         for dataset in datagroup.iter():
