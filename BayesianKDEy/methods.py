@@ -55,11 +55,11 @@ def get_experimental_methods(data_modality):
     yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper, name_posfix='Tw')
     # the "new" posfix is because a change in the uniform prior was implemented (from log-normal prior to purely uniform)
     yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper, temp_cal=False, name_posfix='new')
-    yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr, name_posfix='Tw')
-    yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr, temp_cal=False, name_posfix='new')
+    #yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr, name_posfix='Tw')
+    #yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr, temp_cal=False, name_posfix='new')
 
-    yield BayKDEyAitShrink(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink, temp_cal=False)
-    yield BayKDEyAitShrink(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink, name_posfix="Tw")
+    #yield BayKDEyAitShrink(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink, temp_cal=False)
+    #yield BayKDEyAitShrink(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink, name_posfix="Tw")
     yield BayKDEyAitShrink2(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink2, temp_cal=False)
     yield BayKDEyAitShrink2(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink2, name_posfix="Tw")
 
@@ -90,7 +90,7 @@ class MethodDescriptor(ABC):
         return self.surrogate_quantifier().__class__.__name__
 
     @abstractmethod
-    def uncertainty_aware_quantifier(self, quantifier): ...
+    def uncertainty_aware_quantifier(self, quantifier, alpha): ...
 
     def classifier_hyperparameters(self):
         # returns the classifier specific hyperparameters
@@ -120,7 +120,9 @@ class BootsCC(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return CC(self.classifier)
 
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha=None):
+        if alpha is not None:
+            print('warning: alpha has no effect on bootstrap methods')
         return AggregativeBootstrap(quantifier, n_test_samples=1000, random_state=0)
 
 
@@ -132,7 +134,9 @@ class BootsPCC(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return PCC(self.classifier)
 
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha=None):
+        if alpha is not None:
+            print('warning: alpha has no effect on bootstrap methods')
         return AggregativeBootstrap(quantifier, n_test_samples=1000, random_state=0)
 
 
@@ -145,10 +149,10 @@ class BayACC(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return ACC(self.classifier)
 
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha):
         classifier = quantifier.classifier
         # despite the name, is actually a Bayesian variant of ACC
-        return BayesianCC(classifier, temperature=None if self.temp_cal else 1., mcmc_seed=0)
+        return BayesianCC(classifier, temperature=None if self.temp_cal else 1., mcmc_seed=0, prior=alpha)
 
 
 class BayEMQ(MulticlassMethodDescriptor):
@@ -158,9 +162,9 @@ class BayEMQ(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return EMQ(self.classifier, exact_train_prev=False, val_split=5)
 
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha):
         classifier = quantifier.classifier
-        return BayesianMAPLS(classifier, prior='uniform', temperature=None if self.temp_cal else 1., exact_train_prev=False)
+        return BayesianMAPLS(classifier, temperature=None if self.temp_cal else 1., exact_train_prev=False, prior=alpha)
 
 
 class BayKDEyGau(MulticlassMethodDescriptor):
@@ -170,10 +174,10 @@ class BayKDEyGau(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return KDEyML(self.classifier)
 
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha):
         classifier = quantifier.classifier
         bandwidth = quantifier.bandwidth
-        return BayesianKDEy(classifier, kernel='gaussian', temperature=None if self.temp_cal else 1., mcmc_seed=0, bandwidth=bandwidth)
+        return BayesianKDEy(classifier, kernel='gaussian', temperature=None if self.temp_cal else 1., mcmc_seed=0, bandwidth=bandwidth, prior=alpha)
 
 
 class BayKDEyAit(MulticlassMethodDescriptor):
@@ -183,12 +187,13 @@ class BayKDEyAit(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return KDEyCLR(self.classifier)        
 
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha):
         classifier = quantifier.classifier
         bandwidth = quantifier.bandwidth
-        return BayesianKDEy(classifier, kernel='aitchison', temperature=None if self.temp_cal else 1., mcmc_seed=0, bandwidth=bandwidth)
+        return BayesianKDEy(classifier, kernel='aitchison', temperature=None if self.temp_cal else 1., mcmc_seed=0, bandwidth=bandwidth, prior=alpha)
 
 
+"""
 class BayKDEyAitShrink(MulticlassMethodDescriptor):
     def __init__(self, classifier: BaseEstimator, hyper_parameters: dict, temp_cal=True, name_posfix=''):
         super().__init__(name='BaKDEaitShrink', classifier=classifier, hyper_parameters=hyper_parameters, temp_cal=temp_cal, name_posfix=name_posfix)
@@ -201,7 +206,8 @@ class BayKDEyAitShrink(MulticlassMethodDescriptor):
         bandwidth = quantifier.bandwidth
         shrinkage = quantifier.shrinkage
         return BayesianKDEy(classifier, kernel='aitchison', bandwidth=bandwidth, shrinkage=shrinkage, temperature=None if self.temp_cal else 1., mcmc_seed=0)
-    
+"""
+
 
 class BayKDEyAitShrink2(MulticlassMethodDescriptor):
     def __init__(self, classifier: BaseEstimator, hyper_parameters: dict, temp_cal=True, name_posfix=''):
@@ -210,11 +216,11 @@ class BayKDEyAitShrink2(MulticlassMethodDescriptor):
     def surrogate_quantifier(self):
         return KDEyCLRShrink2(self.classifier)        
     
-    def uncertainty_aware_quantifier(self, quantifier):
+    def uncertainty_aware_quantifier(self, quantifier, alpha):
         classifier = quantifier.classifier
         bandwidth = quantifier.bandwidth
         shrinkage = quantifier.shrinkage
-        return BayesianKDEy(classifier, kernel='aitchison', bandwidth=bandwidth, shrinkage=shrinkage, temperature=None if self.temp_cal else 1., mcmc_seed=0)
+        return BayesianKDEy(classifier, kernel='aitchison', bandwidth=bandwidth, shrinkage=shrinkage, temperature=None if self.temp_cal else 1., mcmc_seed=0, prior=alpha)
 
 
 

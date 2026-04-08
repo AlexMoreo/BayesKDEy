@@ -844,8 +844,8 @@ class BayesianCC(AggregativeCrispQuantifier, WithConfidenceABC):
     :param region: string, set to `intervals` for constructing confidence intervals (default), or to
         `ellipse` for constructing an ellipse in the probability simplex, or to `ellipse-clr` for
         constructing an ellipse in the Centered-Log Ratio (CLR) unconstrained space.
-    :param prior: an array-list with the alpha parameters of a Dirichlet prior, or the string 'uniform'
-        for a uniform, uninformative prior (default)
+    :param prior: an array-like with the alpha parameters of a Dirichlet prior, a scalar real value
+        to be broadcast to all classes, or the string 'uniform' for a uniform, uninformative prior (default)
     """
     def __init__(self,
                  classifier: BaseEstimator=None,
@@ -864,8 +864,9 @@ class BayesianCC(AggregativeCrispQuantifier, WithConfidenceABC):
         if num_samples <= 0:
             raise ValueError(f'parameter {num_samples=} must be a positive integer')
         assert ((isinstance(prior, str) and prior == 'uniform') or
+                isinstance(prior, Number) or
                 (isinstance(prior, Iterable) and all(isinstance(v, Number) for v in prior))), \
-            f'wrong type for {prior=}; expected "uniform" or an array-like of real values'
+            f'wrong type for {prior=}; expected "uniform", a real scalar, or an array-like of real values'
 
         if _bayesian.DEPENDENCIES_INSTALLED is False:
             raise ImportError("Auxiliary dependencies are required. "
@@ -911,9 +912,15 @@ class BayesianCC(AggregativeCrispQuantifier, WithConfidenceABC):
 
         n_classes = len(self.classifier.classes_)
         if isinstance(self.prior, str) and self.prior == 'uniform':
-            alpha = np.asarray([1.] * n_classes)
+            alpha = np.ones(n_classes, dtype=float)
+        elif isinstance(self.prior, Number):
+            alpha = np.full(n_classes, float(self.prior), dtype=float)
         else:
-            alpha = np.asarray(self.prior)
+            alpha = np.asarray(self.prior, dtype=float)
+            if alpha.ndim != 1 or len(alpha) != n_classes:
+                raise ValueError(
+                    f'wrong shape for prior; expected {n_classes} values, found shape {alpha.shape}'
+                )
 
         self._samples = _bayesian.sample_posterior_bayesianCC(
             n_c_unlabeled=n_c_unlabeled,

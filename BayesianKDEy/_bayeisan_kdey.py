@@ -36,8 +36,8 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
     :param region: string, set to `intervals` for constructing confidence intervals (default), or to
         `ellipse` for constructing an ellipse in the probability simplex, or to `ellipse-clr` for
         constructing an ellipse in the Centered-Log Ratio (CLR) unconstrained space.
-    :param prior: an array-list with the alpha parameters of a Dirichlet prior, or the string 'uniform'
-        for a uniform, uninformative prior (default)
+    :param prior: an array-like with the alpha parameters of a Dirichlet prior, a scalar real value
+        to be broadcast to all classes, or the string 'uniform' for a uniform, uninformative prior (default)
     :param verbose: bool, whether to display progress bar
     """
     def __init__(self,
@@ -62,8 +62,9 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         if num_samples <= 0:
             raise ValueError(f'parameter {num_samples=} must be a positive integer')
         assert ((isinstance(prior, str) and prior == 'uniform') or
+                isinstance(prior, Number) or
                 (isinstance(prior, Iterable) and all(isinstance(v, Number) for v in prior))), \
-            f'wrong type for {prior=}; expected "uniform" or an array-like of real values'
+            f'wrong type for {prior=}; expected "uniform", a real scalar, or an array-like of real values'
         # assert temperature>0., f'temperature must be >0'
         assert 0 <= shrinkage < 1, 'shrinkage must be in [0,1)'
         assert shrinkage == 0 or kernel != 'gaussian', (
@@ -113,9 +114,15 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
 
         n_classes = len(kdes)
         if isinstance(self.prior, str) and self.prior == 'uniform':
-            alpha = [1.] * n_classes
+            alpha = np.ones(n_classes, dtype=float)
+        elif isinstance(self.prior, Number):
+            alpha = np.full(n_classes, float(self.prior), dtype=float)
         else:
-            alpha = self.prior
+            alpha = np.asarray(self.prior, dtype=float)
+            if alpha.ndim != 1 or len(alpha) != n_classes:
+                raise ValueError(
+                    f'wrong shape for prior; expected {n_classes} values, found shape {alpha.shape}'
+                )
 
         kernel = NUTS(self._numpyro_model)
         mcmc = MCMC(

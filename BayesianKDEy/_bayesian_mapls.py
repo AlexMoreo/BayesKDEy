@@ -1,10 +1,12 @@
 import jax.numpy as jnp
 import numpy as np
+from numbers import Number
 import numpyro
 import numpyro.distributions as dist
 from numpyro.infer import MCMC, NUTS, HMC
 import jax.random as random
 from sklearn.base import BaseEstimator
+from collections.abc import Iterable
 from jax.scipy.special import logsumexp
 from BayesianKDEy.commons import ILRtransformation
 from quapy.method.aggregative import AggregativeSoftQuantifier
@@ -25,6 +27,8 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
     :param mcmc_seed:
     :param confidence_level:
     :param region:
+    :param prior: an array-like with Dirichlet alpha parameters, a scalar real value to be
+        broadcast to all classes, or one of {'uniform', 'map', 'map2'}
     """
 
     def __init__(self,
@@ -45,6 +49,10 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
 
         if num_samples <= 0:
             raise ValueError(f'parameter {num_samples=} must be a positive integer')
+        assert ((isinstance(prior, str) and prior in {'uniform', 'map', 'map2'}) or
+                isinstance(prior, Number) or
+                (isinstance(prior, Iterable) and all(isinstance(v, Number) for v in prior))), \
+            f'wrong type for {prior=}; expected one of {{"uniform", "map", "map2"}}, a real scalar, or an array-like of real values'
         super().__init__(classifier, fit_classifier, val_split)
         self.exact_train_prev = exact_train_prev
         self.num_warmup = num_warmup
@@ -80,10 +88,10 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
         z0 = self.ilr(pi_star)
 
         if self.prior == 'uniform':
-            alpha = [1.] * n_classes
+            alpha = np.ones(n_classes, dtype=float)
         elif self.prior == 'map':
             alpha_0 = alpha0_from_lamda(lam, n_test=n_test, n_classes=n_classes)
-            alpha = [alpha_0] * n_classes
+            alpha = np.full(n_classes, alpha_0, dtype=float)
         elif self.prior == 'map2':
             lam2 = get_lamda(
                 test_probs=classif_predictions,
@@ -92,9 +100,15 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
                 dvg=kl_div
             )
             alpha_0 = alpha0_from_lamda(lam2, n_test=n_test, n_classes=n_classes)
-            alpha = [alpha_0] * n_classes
+            alpha = np.full(n_classes, alpha_0, dtype=float)
+        elif isinstance(self.prior, Number):
+            alpha = np.full(n_classes, float(self.prior), dtype=float)
         else:
-            alpha = self.prior
+            alpha = np.asarray(self.prior, dtype=float)
+            if alpha.ndim != 1 or len(alpha) != n_classes:
+                raise ValueError(
+                    f'wrong shape for prior; expected {n_classes} values, found shape {alpha.shape}'
+                )
 
         kernel = NUTS(self.model)
         mcmc = MCMC(

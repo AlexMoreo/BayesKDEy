@@ -53,7 +53,7 @@ def temperature_calibration(dataset: DatasetHandler, uncertainty_quantifier):
     return temperature
     
 
-def experiment(dataset: DatasetHandler, method: MethodDescriptor, hyper_path: Path):
+def experiment(dataset: DatasetHandler, method: MethodDescriptor, hyper_path: Path, alpha_prior: float, alpha_test: float):
 
     with qp.util.temp_seed(0):
         # model selection
@@ -64,9 +64,9 @@ def experiment(dataset: DatasetHandler, method: MethodDescriptor, hyper_path: Pa
         point_estimator = method.surrogate_quantifier().set_params(**best_hyperparams_quant)
 
         t_init = time()
-        uncertainty_quantifier = method.uncertainty_aware_quantifier(point_estimator)
+        uncertainty_quantifier = method.uncertainty_aware_quantifier(point_estimator, alpha=alpha_prior)
         temperature = temperature_calibration(dataset, uncertainty_quantifier)
-        training, test_generator = dataset.get_train_testprot_for_eval()
+        training, test_generator = dataset.get_train_testprot_for_eval(alpha=alpha_test)
         uncertainty_quantifier.fit(*training.Xy)
         tr_time = time() - t_init
 
@@ -134,14 +134,16 @@ def arg_parse():
     filter_method = args.method or None
     filter_modality = args.modality or None
     filter_dataset = args.dataset or None
+    alpha_prior = args.prior_alpha
+    alpha_test  = args.test_alpha
 
-    return filter_method, filter_modality, filter_dataset
+    return filter_method, filter_modality, filter_dataset, alpha_prior, alpha_test
 
 
 if __name__ == '__main__':
 
     # if requested, only certain method / modality / dataset will be run
-    filter_method, filter_modality, filter_dataset = arg_parse()
+    filter_method, filter_modality, filter_dataset, alpha_prior, alpha_test = arg_parse()
 
     result_dir = Path('./results')
 
@@ -160,12 +162,14 @@ if __name__ == '__main__':
 
                 print(f'dataset={dataset.name} method={method.name}')
 
-                eval_dir = 
-                result_path = experiment_path(result_dir / 'evaluation' / dataset.data_modality(), dataset.name, method.name)
+                eval_dir = 'evaluation'
+                if alpha_prior != 1. or alpha_test != 1.:
+                    eval_dir += f'alphaprior{alpha_prior}_alphatest{alpha_test}'
+                result_path = experiment_path(result_dir / eval_dir / dataset.data_modality(), dataset.name, method.name)
                 hyper_path  = experiment_path(result_dir / 'hyperparams' / dataset.data_modality(), dataset.name, method.surrogate_quantifier_name())
 
                 report = qp.util.pickled_resource(
-                    result_path, experiment, dataset, method, hyper_path
+                    result_path, experiment, dataset, method, hyper_path, alpha_prior, alpha_test
                 )
 
                 print(f'dataset={dataset.name}, '

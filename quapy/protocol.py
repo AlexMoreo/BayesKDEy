@@ -10,6 +10,8 @@ from quapy.data import LabelledCollection
 import quapy.functional as F
 from os.path import exists
 from glob import glob
+from collections.abc import Iterable
+from numbers import Number
 
 
 class AbstractProtocol(metaclass=ABCMeta):
@@ -443,10 +445,26 @@ class DirichletProtocol(OnLabelledCollectionProtocol):
 
     def __init__(self, data: LabelledCollection, alpha, sample_size=None, repeats=100, random_state=0,
                  return_type='sample_prev'):
-        assert len(alpha)>1, 'wrong parameters: alpha must be an array-like of shape (n_classes,)'
+        #assert ((isinstance(alpha, str) and alpha == 'uniform') or
+        #        isinstance(alpha, Number) or
+        #        (isinstance(alpha, Iterable) and all(isinstance(v, Number) for v in alpha))), \
+        #    f'wrong type for {alpha=}; expected "uniform", a real scalar, or an array-like of real values'
+        
+        n_classes = data.n_classes
+        if isinstance(alpha, str) and alpha == 'uniform':
+            self.alpha = np.ones(n_classes, dtype=float)
+        elif isinstance(alpha, Number):
+            self.alpha = np.full(n_classes, float(alpha), dtype=float)
+        else:
+            self.alpha = np.asarray(alpha, dtype=float)
+            if self.alpha.ndim != 1 or len(self.alpha) != n_classes:
+                raise ValueError(
+                    f'wrong shape for alpha; expected {n_classes} values, found shape {self.alpha.shape}'
+                )
+
         super(DirichletProtocol, self).__init__(random_state)
         self.data = data
-        self.alpha = alpha
+        #self.alpha = alpha
         self.sample_size = qp._get_sample_size(sample_size)
         self.repeats = repeats
         self.random_state = random_state
