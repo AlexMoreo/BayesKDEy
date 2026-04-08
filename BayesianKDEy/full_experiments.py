@@ -126,6 +126,8 @@ def arg_parse():
     parser.add_argument("--method", type=str, default=None, help="Method to run (default: run all methods)")
     parser.add_argument("--modality", type=str, default=None, help="Data modality to use (default: run all modalities)")
     parser.add_argument("--dataset", type=str, default=None, help="Dataset to use (default: run all datasets)")
+    parser.add_argument("--prior-alpha", type=float, default=1., help="Alpha of prior belief (default: 1, i.e., uniform)")
+    parser.add_argument("--test-alpha", type=float, default=1., help="Alpha of test generator (default: 1, i.e., uniform)")
 
     args = parser.parse_args()
 
@@ -143,7 +145,7 @@ if __name__ == '__main__':
 
     result_dir = Path('./results')
 
-    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler, TwitterHandler]
+    datagroups = [UCIMulticlassHandler, CIFAR100Handler, VisualDataHandler, LeQuaHandler, TwitterHandler]
     for datagroup in datagroups:
         if filter_modality is not None and datagroup.data_modality() != filter_modality: continue
         for dataset in datagroup.iter():
@@ -158,6 +160,7 @@ if __name__ == '__main__':
 
                 print(f'dataset={dataset.name} method={method.name}')
 
+                eval_dir = 
                 result_path = experiment_path(result_dir / 'evaluation' / dataset.data_modality(), dataset.name, method.name)
                 hyper_path  = experiment_path(result_dir / 'hyperparams' / dataset.data_modality(), dataset.name, method.surrogate_quantifier_name())
 

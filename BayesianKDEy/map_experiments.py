@@ -10,7 +10,7 @@ from _bayeisan_kdey import BayesianKDEy
 from _bayesian_mapls import BayesianMAPLS
 from commons import experiment_path, KDEyCLR, MockClassifierFromPosteriors
 # import datasets
-from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler, UCIMulticlassSmallHandler
+from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler
 from quapy.method.confidence import ConfidenceIntervals
 from temperature_calibration import temp_calibration
 from quapy.method.aggregative import DistributionMatchingY as DMy, AggregativeQuantifier, EMQ, CC

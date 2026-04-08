@@ -455,6 +455,7 @@ class UCIMulticlassHandler(UCIDatasetHandler):
 
 
 
+"""
 class UCIMulticlassSmallHandler(UCIMulticlassHandler):
 
     DATASETS = ['mhr-red', 'phishing-red', 'cmc-red', 'yeast-red', 'obesity-red', 'image_seg-red', 'molecular-red', 'abalone-red']
@@ -483,6 +484,7 @@ class UCIMulticlassSmallHandler(UCIMulticlassHandler):
         val_generator = qp.protocol.UPP(val, sample_size=self.sample_size, repeats=self.n_val_samples,
                                         random_state=self.random_state)
         return training, val_generator
+"""
 
 
 class UCIBinaryHandler(DatasetHandler):

@@ -42,6 +42,7 @@ def get_experimental_methods(data_modality):
     kdey_hyper_clr = {'bandwidth': np.logspace(-1, 1, 10), **cls_hyper}    
     kdey_hyper_clr_shrink = {'shrinkage':[0, 0.25, 0.5, 0.75, 0.9, 0.99], **kdey_hyper_clr}    
     kdey_hyper_clr_shrink2 = {'shrinkage':[0.001, 0.25, 0.5, 0.75, 0.9, 0.999], **kdey_hyper_clr}    
+    #kdey_hyper_clr_shrink2 = {'shrinkage':[0.001, 0.999], **kdey_hyper_clr}    
     #kdey_hyper_clr = {'bandwidth': np.linspace(1.5, 3, 20), **cls_hyper}
     #kdey_hyper_clr = {'bandwidth': ['scott', 'silverman'], **cls_hyper}
 
