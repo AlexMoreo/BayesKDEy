@@ -40,7 +40,7 @@ def get_experimental_methods(data_modality):
     # hdy_hyper = {'nbins': [3, 4, 5, 8, 9, 10, 12, 14, 16, 32], **cls_hyper}
     kdey_hyper = {'bandwidth': np.logspace(-2, 0, 10), **cls_hyper}
     kdey_hyper_clr = {'bandwidth': np.logspace(-1, 1, 10), **cls_hyper}    
-    kdey_hyper_clr_shrink = {'shrinkage':[0, 0.25, 0.5, 0.75, 0.9, 0.99], **kdey_hyper_clr}    
+    #kdey_hyper_clr_shrink = {'shrinkage':[0, 0.25, 0.5, 0.75, 0.9, 0.99], **kdey_hyper_clr}    
     kdey_hyper_clr_shrink2 = {'shrinkage':[0.001, 0.25, 0.5, 0.75, 0.9, 0.999], **kdey_hyper_clr}    
     #kdey_hyper_clr_shrink2 = {'shrinkage':[0.001, 0.999], **kdey_hyper_clr}    
     #kdey_hyper_clr = {'bandwidth': np.linspace(1.5, 3, 20), **cls_hyper}
@@ -48,11 +48,11 @@ def get_experimental_methods(data_modality):
 
     yield BootsCC(classifier=cls(), hyper_parameters=cls_hyper)
     yield BootsPCC(classifier=cls(), hyper_parameters=cls_hyper)
-    yield BayACC(classifier=cls(), hyper_parameters=cls_hyper, name_posfix='Tw')
+    #yield BayACC(classifier=cls(), hyper_parameters=cls_hyper, name_posfix='Tw')
     yield BayACC(classifier=cls(), hyper_parameters=cls_hyper, temp_cal=False)    
-    yield BayEMQ(classifier=cls(), hyper_parameters=cls_hyper, name_posfix='Tw')
+    #yield BayEMQ(classifier=cls(), hyper_parameters=cls_hyper, name_posfix='Tw')
     yield BayEMQ(classifier=cls(), hyper_parameters=cls_hyper, temp_cal=False)
-    yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper, name_posfix='Tw')
+    #yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper, name_posfix='Tw')
     # the "new" posfix is because a change in the uniform prior was implemented (from log-normal prior to purely uniform)
     yield BayKDEyGau(classifier=cls(), hyper_parameters=kdey_hyper, temp_cal=False, name_posfix='new')
     #yield BayKDEyAit(classifier=cls(), hyper_parameters=kdey_hyper_clr, name_posfix='Tw')
@@ -61,7 +61,7 @@ def get_experimental_methods(data_modality):
     #yield BayKDEyAitShrink(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink, temp_cal=False)
     #yield BayKDEyAitShrink(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink, name_posfix="Tw")
     yield BayKDEyAitShrink2(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink2, temp_cal=False)
-    yield BayKDEyAitShrink2(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink2, name_posfix="Tw")
+    #yield BayKDEyAitShrink2(classifier=cls(), hyper_parameters=kdey_hyper_clr_shrink2, name_posfix="Tw")
 
 
 

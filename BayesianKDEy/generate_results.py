@@ -198,15 +198,22 @@ def plot_coverage_vs_amplitude(
 """
 
 def nicer_method(name:str):
-    replacements = {
-        'BaKDEaitShrink': r'BaKDEy(Ait-$\lambda$)',
-        'BaKDEait': r'BaKDEy(Ait)',
-        'BaKDEgau': r'BaKDEy(Gau)',
+    replacements = {        
+        'BoCC': 'Boots-CC',
+        'BoPCC': 'Boots-PCC',
+        'BaACC': 'Bayes-ACC',
+        'BaEMQ': 'Bayes-EMQ (MAPLS)',
+        'ACC': 'BBSE/ACC',
+        'EMQ': 'MLLS/EMQ',
+        'BaKDEaitShrink2': r'Bayes-KDEy(Ait-$\lambda$)',
+        #'BaKDEaitShrink': r'BaKDEy(Ait-$\lambda$)-w',
+        'BaKDEait': r'Bayes-KDEy(Ait)',
+        'BaKDEgau': r'Bayes-KDEy(Gau)',
         'Tl': r'TL',
-        'T1': r'$^{T=1}$',
-        'Tw': r'$^{T=T^*}$',
+        'T1': r'',
+        'Tw': r'$^{cal}$',
         'KDEyML': r'KDEy(Gau)',
-        'KDEyCLRShrink': r'KDEy(Ait-$\lambda$)',
+        'KDEyCLRShrink2': r'KDEy(Ait-$\lambda$)',
         'KDEyCLR': r'KDEy(Ait)',
         'KDEyAitS0.00': r'KDEy(Ait-$\lambda=0.00$)',
         'KDEyAitS0.01': r'KDEy(Ait-$\lambda=0.01$)',
@@ -217,9 +224,8 @@ def nicer_method(name:str):
         'KDEyAitS0.99': r'KDEy(Ait-$\lambda=0.99$)',        
         'new':''
     }
-    for k, v in replacements.items():
-        name = name.replace(k,v)
-    return name
+    pattern = re.compile("|".join(re.escape(key) for key in sorted(replacements, key=len, reverse=True)))
+    return pattern.sub(lambda match: replacements[match.group(0)], name)
 
 
 def nicer_data(name:str):
@@ -229,14 +235,13 @@ def nicer_data(name:str):
         'mnist': 'MNIST',
         'fashionmnist': 'fashionMNIST',
         'svhn': 'SVHN',
-        # '100coarse': '100(20)',
     }
     for k, v in replacements.items():
         name = name.replace(k, v)
     return name
 
 
-DATASET_HANDLERS = [LeQuaHandler, TwitterHandler, UCIMulticlassHandler,  CIFAR100Handler, VisualDataHandler]   
+DATASET_HANDLERS = [UCIMulticlassHandler, TwitterHandler, LeQuaHandler, CIFAR100Handler, VisualDataHandler]   
 
 data_modalities = {}
 #for handler in DATASET_HANDLERS:
@@ -607,7 +612,7 @@ def load_data_stats(result_dir='./results'):
     return qp.util.pickled_resource(str(cached_paths[0]), get_datasets_info)
 
 
-def collect_results_dataframe(methods, dataset_class=None, with_uncertainty=True, result_dir='./results', prettify=True):
+def collect_results_dataframe(methods, dataset_class=None, with_uncertainty=True, result_dir='./results', prettify=True, evaluation_name='evaluation'):
     table = defaultdict(list)
 
     dataset_class = dataset_class or DATASET_HANDLERS
@@ -620,7 +625,7 @@ def collect_results_dataframe(methods, dataset_class=None, with_uncertainty=True
     data_stats = load_data_stats(result_dir)
 
     result_root = resolve_result_dir(result_dir)
-    evaluation_dir = f'{result_root}/evaluation/*/*.pkl'
+    evaluation_dir = f'{result_root}/{evaluation_name}/*/*.pkl'
 
     for file in tqdm(glob(evaluation_dir), desc='processing results', total=len(glob(evaluation_dir))):
         file = Path(file)
@@ -689,6 +694,7 @@ def format_shrinkage_value(value):
 def add_shrinkage_column_to_latex_table(tex_path, shrinkage_map, column_label=r'$\lambda$'):
     lines = Path(tex_path).read_text().splitlines()
     patched = []
+    method_count = None
 
     for line in lines:
         if line.startswith(r'\begin{tabular}{'):
@@ -697,6 +703,7 @@ def add_shrinkage_column_to_latex_table(tex_path, shrinkage_map, column_label=r'
                 line = f'{match.group(1)}{match.group(2)}c{match.group(3)}'
 
         if r'\multicolumn{1}{c}{} &' in line and r'\begin{sideways}' in line:
+            method_count = line.count(r'\begin{sideways}')
             if column_label not in line:
                 line = re.sub(
                     r'\s*\\\\midrule$',
@@ -707,21 +714,60 @@ def add_shrinkage_column_to_latex_table(tex_path, shrinkage_map, column_label=r'
             continue
 
         if '&' in line and r'\begin{sideways}' not in line and not line.startswith(r'\begin{') and not line.startswith(r'\end{'):
-            parts = line.split('&', 1)
-            row_label = parts[0].strip()
+            if method_count is None:
+                patched.append(line)
+                continue
+
+            row_match = re.match(r'^(?P<body>.*?)(?P<ending>\s*\\\\midrule|\s*\\\\)\s*$', line)
+            if row_match is None:
+                patched.append(line)
+                continue
+
+            row_body = row_match.group('body')
+            row_ending = row_match.group('ending').strip()
+            cells = [cell.strip() for cell in row_body.split('&')]
+            row_label = cells[0]
+            lookup_label = row_label.replace(r'\_', '_')
             if row_label == 'Rank':
                 shrink_text = '---'
             else:
-                shrink_text = format_shrinkage_value(shrinkage_map.get(row_label))
-            if re.search(rf'&\s*{re.escape(shrink_text)}\s*(\\\\|\\\\midrule)$', line):
-                patched.append(line)
-                continue
-            line = re.sub(
-                r'\s*(\\\\midrule|\\\\)\s*$',
-                lambda m: f' & {shrink_text} {m.group(1)}',
-                line
-            )
+                shrink_text = format_shrinkage_value(shrinkage_map.get(lookup_label))
 
+            expected_without_sidecol = 1 + method_count
+            expected_with_sidecol = expected_without_sidecol + 1
+            if len(cells) >= expected_with_sidecol:
+                cells = cells[:expected_without_sidecol] + [shrink_text]
+            else:
+                cells.append(shrink_text)
+
+            line = ' & '.join(cells) + f' {row_ending}'
+
+        patched.append(line)
+
+    Path(tex_path).write_text('\n'.join(patched) + '\n')
+
+
+def replace_zero_amplitudes_in_latex_table(tex_path):
+    lines = Path(tex_path).read_text().splitlines()
+    patched = []
+
+    pattern = re.compile(r'(?<![\d>])\$0(?:\.(0+))?\$(\\cellcolor\{[^}]+\})?')
+
+    for line in lines:
+        if '&' not in line or line.startswith(r'\begin{') or line.startswith(r'\end{'):
+            patched.append(line)
+            continue
+        parts = [part.strip() for part in line.split('&')]
+        row_label = parts[0]
+        if row_label in {'Mean', 'Rank'}:
+            patched.append(line)
+            continue
+        def replace_match(match):
+            decimals = len(match.group(1) or "")
+            threshold = "1" if decimals == 0 else "0." + "0" * (decimals - 1) + "1"
+            return rf'$<{threshold}$' + (match.group(2) or '')
+
+        line = pattern.sub(replace_match, line)
         patched.append(line)
 
     Path(tex_path).write_text('\n'.join(patched) + '\n')
@@ -741,13 +787,21 @@ def postprocess_point_clr_tables(result_dir='./results', outdir_name='tables/poi
             add_shrinkage_column_to_latex_table(tex_path, shrinkage_map)
 
 
-def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_dir='./results', outdir_name='tables'):
+def postprocess_uncertainty_tables(result_dir='./results', outdir_name='tables'):
+    tables_dir = resolve_result_dir(result_dir) / outdir_name / 'tables'
+    amplitude_tex = tables_dir / 'a-CI.tex'
+    if amplitude_tex.exists():
+        replace_zero_amplitudes_in_latex_table(amplitude_tex)
+
+
+def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_dir='./results', outdir_name='tables', evaluation_name='evaluation'):
     df, dataset_order, method_order, data_stats = collect_results_dataframe(
         methods=methods,
         dataset_class=dataset_class,
         with_uncertainty=with_uncertainty,
         result_dir=result_dir,
         prettify=True,
+        evaluation_name=evaluation_name
     )
 
     for region in ['CI']: #, 'CLR', 'ILR', 'CI']:
@@ -773,14 +827,15 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
 
             latex = LatexTable.from_dataframe(df, method='method', benchmark='dataset', value=column, name=column)
             latex.format.configuration.show_std = False
-            latex.reorder_methods([nicer_method(m) for m in method_order])
+            latex.reorder_methods(method_order)
             latex.reorder_benchmarks([nicer_data(d) for d in dataset_order])
             latex.format.configuration.side_columns = True
             if column in error_cols:
                 latex.format.configuration.lower_is_better = True
                 latex.format.configuration.stat_test = 'wilcoxon'
-                #latex.format.configuration.stat_test = None
                 #latex.format.configuration.show_std = True
+                latex.format.configuration.stat_alpha = 0.05     
+                latex.format.configuration.stat_mark = 'dag'
                 latex.format.configuration.mean_prec = 4
                 latex.format.configuration.with_mean = False
 
@@ -789,7 +844,7 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
                 latex.format.configuration.stat_test = None
                 latex.format.configuration.with_color = False
                 latex.format.configuration.best_in_bold = False
-                latex.format.configuration.with_rank = True
+                latex.format.configuration.with_rank = False
                 latex.format.configuration.with_mean = True
                 latex.format.configuration.mean_prec = 0
                 latex.add_format_modifier(
@@ -802,12 +857,12 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
                 latex.format.configuration.stat_test = None
                 latex.format.configuration.with_color = False
                 latex.format.configuration.best_in_bold = False
-                latex.format.configuration.mean_prec = 2
-                latex.format.configuration.with_rank = True
+                latex.format.configuration.mean_prec = 1
+                latex.format.configuration.with_rank = False
                 latex.format.configuration.with_mean = True
                 latex.add_format_modifier(
                     format_modifier=FormatModifierSelectColor(
-                        comparison=SelectSmallerThan(reference_selector=11, input_selector=SelectByName())
+                        comparison=SelectSmallerThan(reference_selector=5.1, input_selector=SelectByName())
                     )
                 )
 
@@ -826,6 +881,8 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
 
     if outdir_name == 'tables/point-clr':
         postprocess_point_clr_tables(result_dir=result_dir, outdir_name=outdir_name)
+    if with_uncertainty:
+        postprocess_uncertainty_tables(result_dir=result_dir, outdir_name=outdir_name)
 
 
 # df = df[df['method']!='BaACC']
@@ -871,6 +928,7 @@ def generate_point_modality_summary_table(
     label='tab:main-point',
     ae_decimals=1,
     w_decimals=1,
+    evaluation_name='evaluation'
 ):
     df, _, method_order, _ = collect_results_dataframe(
         methods=methods,
@@ -878,6 +936,7 @@ def generate_point_modality_summary_table(
         with_uncertainty=False,
         result_dir=result_dir,
         prettify=False,
+        evaluation_name=evaluation_name
     )
 
     if df.empty:
@@ -1004,6 +1063,7 @@ def collect_bayesian_summary_rows(
     result_dir='./results',
     nominal_coverage=95.0,
     include_ranks=True,
+    evaluation_name='evaluation'
 ):
     df, _, method_order, _ = collect_results_dataframe(
         methods=methods,
@@ -1011,6 +1071,7 @@ def collect_bayesian_summary_rows(
         with_uncertainty=True,
         result_dir=result_dir,
         prettify=False,
+        evaluation_name=evaluation_name
     )
 
     ae_ranks = average_ranks_table(df, value='ae', lower_is_better=True) if include_ranks else None
@@ -1251,11 +1312,21 @@ if __name__ == '__main__':
     generate_main_bayesian_summary_table(methods=methods_tcal, outdir_name='tables/bayesianTcal')
     generate_combined_bayesian_summary_table(methods_t1=methods_t1, methods_tcal=methods_tcal, outdir_name='tables')
 
-    methods = ['KDEyCLRShrink', 'BaKDEaitShrinkT1', 'BaKDEaitShrinkTw']
+    #methods = ['KDEyCLRShrink', 'BaKDEaitShrinkT1', 'BaKDEaitShrinkTw']
     #generate_tables(methods=methods, outdir_name='tables/calibration_check', with_uncertainty=False)
 
+    # shrinkage-lambda inspection
     #methods = [f'KDEyAitS{x:.2f}' for x in [0.99, 0.9, 0.75, 0.5, 0.25, 0.01, 0.00][::-1]] + ['KDEyML' ]
     #generate_tables(methods=methods, dataset_class=[LeQuaHandler], outdir_name='tables/shrinkage', with_uncertainty=False)
+
+    # varying alpha-prior and alpha-test
+    #methods_t1 = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1new',   'BaKDEaitShrink2T1']
+    #for prior_alpha, test_alpha in [(0.3, 0.1), (3.0, 10.0)]:
+    #    configname = f'alphaprior{prior_alpha}_alphatest{test_alpha}'
+    #    evaluation_name = f'evaluation'+configname
+
+    #    generate_tables(methods=methods_t1, outdir_name=f'tables/bayesianT1_{configname}', with_uncertainty=True, evaluation_name=evaluation_name)
+        #generate_main_bayesian_summary_table(methods=methods_t1, outdir_name='tables/bayesianT1')
 
 
     # LeQua 2022: T1B

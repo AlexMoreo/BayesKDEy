@@ -4,7 +4,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from copy import deepcopy as cp
 import quapy as qp
-from BayesianKDEy.full_experiments import model_selection
+from BayesianKDEy.full_experiments import model_selection, arg_parse
 from BayesianKDEy.methods import get_experimental_methods
 from _bayeisan_kdey import BayesianKDEy
 from _bayesian_mapls import BayesianMAPLS
@@ -30,7 +30,9 @@ def experiment(dataset: DatasetHandler,
                point_quantifier: AggregativeQuantifier,
                method_name: str,
                grid: dict,
-               hyper_choice_path: Path):
+               hyper_choice_path: Path,
+               alpha_prior: float, 
+               alpha_test: float):
 
     with qp.util.temp_seed(0):
         # model selection
@@ -41,7 +43,7 @@ def experiment(dataset: DatasetHandler,
         point_quantifier = cp(point_quantifier).set_params(**best_hyperparams_quant)
 
         t_init = time()
-        training, test_generator = dataset.get_train_testprot_for_eval()
+        training, test_generator = dataset.get_train_testprot_for_eval(alpha=alpha_test)
         point_quantifier.fit(*training.Xy)
         tr_time = time() - t_init
 
@@ -76,32 +78,17 @@ def experiment(dataset: DatasetHandler,
         return report
 
 
-def arg_parse():
-    import argparse
-    parser = argparse.ArgumentParser()
-
-    parser.add_argument("--method", type=str, default=None, help="Method to run (default: run all methods)")
-    parser.add_argument("--modality", type=str, default=None, help="Data modality to use (default: run all modalities)")
-    parser.add_argument("--dataset", type=str, default=None, help="Dataset to use (default: run all datasets)")
-
-    args = parser.parse_args()
-
-    filter_method = args.method or None
-    filter_modality = args.modality or None
-    filter_dataset = args.dataset or None
-
-    return filter_method, filter_modality, filter_dataset
-
 
 if __name__ == '__main__':
 
-    filter_method, filter_modality, filter_dataset = arg_parse()
+    filter_method, filter_modality, filter_dataset, filter_handler, alpha_prior, alpha_test = arg_parse()
 
     result_dir = Path('./results')
 
     reports = defaultdict(list)
-    datagroups = [UCIMulticlassSmallHandler, UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler, TwitterHandler]
+    datagroups = [UCIMulticlassHandler, VisualDataHandler, CIFAR100Handler, LeQuaHandler, TwitterHandler]
     for datagroup in datagroups:
+        if filter_handler is not None and datagroup.__name__ != filter_handler: continue
         if filter_modality is not None and datagroup.data_modality() != filter_modality: continue
         for dataset in datagroup.iter():
             if filter_dataset is not None and dataset.name != filter_dataset: continue
@@ -117,21 +104,21 @@ if __name__ == '__main__':
 
                 print(f'dataset={dataset.name} method={quant_name}')
 
-                result_path = experiment_path(result_dir / 'evaluation' / dataset.data_modality(), dataset.name, quant_name)
+                eval_dir = 'evaluation'
+                if alpha_prior != 1. or alpha_test != 1.:
+                    eval_dir += f'alphaprior{alpha_prior}_alphatest{alpha_test}'
+                result_path = experiment_path(result_dir / eval_dir / dataset.data_modality(), dataset.name, quant_name)
                 hyper_path = experiment_path(result_dir / 'hyperparams' / dataset.data_modality(), dataset.name, quant_name)
 
                 # if os.path.exists(result_path):
                 report = qp.util.pickled_resource(
-                    result_path, experiment, dataset, method.surrogate_quantifier(), quant_name, method.hyper_parameters, hyper_path
+                    result_path, experiment, dataset, method.surrogate_quantifier(), quant_name, method.hyper_parameters, hyper_path, alpha_prior, alpha_test
                 )
 
                 print(f'dataset={dataset.name}, '
                       f'method={quant_name}: '
                       f'mae={report["results"]["ae"].mean():.5f}, '
-                      f'W={report["results"]["sre"].mean():.5f}'
-                      )
-    # pv = pd.DataFrame(reports).pivot_table(values=['MAE', 'SRE', 'h'], index='dataset', columns='method', margins=True)
-    # print(pv)
+                      f'W={report["results"]["sre"].mean():.5f}')
 
 
 
