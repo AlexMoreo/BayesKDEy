@@ -5,7 +5,7 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
 
-from BayesianKDEy._bayeisan_kdey import BayesianKDEy
+from BayesianKDEy._bayesian_kdey import BayesianKDEy
 from BayesianKDEy._bayesian_mapls import BayesianMAPLS
 from BayesianKDEy.commons import KDEyCLR, KDEyCLRShrink
 from BayesianKDEy.logit_calibration import TemperatureScalingFromLogits
@@ -204,6 +204,5 @@ class BayKDEyAitShrink(MulticlassMethodDescriptor):
         bandwidth = quantifier.bandwidth
         shrinkage = quantifier.shrinkage
         return BayesianKDEy(classifier, kernel='aitchison', bandwidth=bandwidth, shrinkage=shrinkage, temperature=None if self.temp_cal else 1., mcmc_seed=0, prior=alpha)
-
 
 

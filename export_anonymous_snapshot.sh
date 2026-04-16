@@ -67,6 +67,19 @@ rsync -a \
   --exclude '.gitmodules' \
   --exclude '.codex' \
   --exclude 'CHANGE_LOG.txt' \
+  --exclude 'TODO.txt' \
+  --exclude 'data/' \
+  --exclude 'figures/' \
+  --exclude 'plots/' \
+  --exclude 'results/' \
+  --exclude 'results (copy)/' \
+  --exclude 'experimental_non_aggregative/' \
+  --exclude 'BayesianKDEy/data/' \
+  --exclude 'BayesianKDEy/figures/' \
+  --exclude 'BayesianKDEy/plots/' \
+  --exclude 'BayesianKDEy/results/' \
+  --exclude 'BayesianKDEy/results (copy)/' \
+  --exclude 'BayesianKDEy/rlls.py' \
   --exclude '__pycache__/' \
   --exclude '.pytest_cache/' \
   --exclude '.mypy_cache/' \
@@ -86,10 +99,45 @@ fi
 
 # Remove local project history notes that can leak roadmap intent.
 rm -f "$TARGET_DIR/CHANGE_LOG.txt"
+rm -f "$TARGET_DIR/TODO.txt"
+rm -rf "$TARGET_DIR/experimental_non_aggregative"
+rm -f "$TARGET_DIR/BayesianKDEy/rlls.py"
+rm -rf "$TARGET_DIR/data"
+rm -rf "$TARGET_DIR/figures"
+rm -rf "$TARGET_DIR/plots"
+rm -rf "$TARGET_DIR/results"
+rm -rf "$TARGET_DIR/results (copy)"
+rm -rf "$TARGET_DIR/BayesianKDEy/data"
+rm -rf "$TARGET_DIR/BayesianKDEy/figures"
+rm -rf "$TARGET_DIR/BayesianKDEy/plots"
+rm -rf "$TARGET_DIR/BayesianKDEy/results"
+rm -rf "$TARGET_DIR/BayesianKDEy/results (copy)"
+
+# Replace the generic project README with the submission-specific overview.
+if [[ -f "$TARGET_DIR/READMEBayes.md" ]]; then
+  rm -f "$TARGET_DIR/README.md"
+  mv "$TARGET_DIR/READMEBayes.md" "$TARGET_DIR/README.md"
+fi
 
 echo "Anonymous snapshot created at:"
 echo "  $TARGET_DIR"
 echo
+
+if command -v conda >/dev/null 2>&1; then
+  if conda env export --from-history 2>/dev/null | sed '/^prefix:/d' > "$TARGET_DIR/environment.yml"; then
+    echo "Environment file written to:"
+    echo "  $TARGET_DIR/environment.yml"
+    echo
+  else
+    rm -f "$TARGET_DIR/environment.yml"
+    echo "Warning: failed to export conda environment."
+    echo
+  fi
+else
+  echo "Warning: conda not found; skipping environment export."
+  echo
+fi
+
 echo "Leak scan (common identity strings):"
 PATTERN='QuaPyPrivate|AlexMoreo|github\\.com|git@|gitea|isti\\.cnr'
 if command -v rg >/dev/null 2>&1; then

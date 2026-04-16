@@ -6,7 +6,7 @@ from copy import deepcopy as cp
 import quapy as qp
 from BayesianKDEy.full_experiments import model_selection, arg_parse
 from BayesianKDEy.methods import get_experimental_methods
-from _bayeisan_kdey import BayesianKDEy
+from _bayesian_kdey import BayesianKDEy
 from _bayesian_mapls import BayesianMAPLS
 from commons import experiment_path, KDEyCLR, MockClassifierFromPosteriors
 # import datasets
@@ -123,6 +123,5 @@ if __name__ == '__main__':
                       f'method={quant_name}: '
                       f'mae={report["results"]["ae"].mean():.5f}, '
                       f'W={report["results"]["sre"].mean():.5f}')
-
 
 
