@@ -4,8 +4,8 @@ from pathlib import Path
 
 from jax import numpy as jnp
 from sklearn.base import BaseEstimator
-from sklearn.decomposition import PCA
 
+from quapy.method.aggregative import AggregativeQuantifier
 import quapy.functional as F
 
 import quapy as qp
@@ -14,8 +14,34 @@ import numpy as np
 from quapy.method.aggregative import KDEyML
 from quapy.functional import ILRtransformation
 from scipy.stats import entropy
+from datasets import DatasetHandler
 
 
+
+def model_selection(dataset: DatasetHandler, point_quantifier: AggregativeQuantifier, grid: dict):
+    with qp.util.temp_seed(0):
+        point_quantifier = cp(point_quantifier)
+        print(f'performing model selection for {point_quantifier.__class__.__name__} with grid {grid}')
+        # model selection
+        if len(grid)>0:
+            train, val_prot = dataset.get_train_valprot_for_modsel()
+            print(val_prot)
+            mod_sel = GridSearchQ(
+                model=point_quantifier,
+                param_grid=grid,
+                protocol=val_prot,
+                refit=False,
+                n_jobs=qp.environ['N_JOBS'],
+                verbose=True
+            ).fit(*train.Xy)
+            best_params = mod_sel.best_params_
+            all_params = mod_sel.param_scores_
+        else:
+            best_params = {}
+            all_params = {}
+
+        return best_params, all_params
+    
 
 # utils
 def experiment_path(dir:Path, dataset_name:str, method_name:str):
@@ -57,14 +83,6 @@ class KDEyCLRShrink(KDEyML):
             random_state=random_state, kernel='aitchison', shrinkage=shrinkage,
         )
 
-
-class KDEyCLRShrink2(KDEyML):
-    def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., shrinkage=0., random_state=None):
-        super().__init__(
-            classifier=classifier, fit_classifier=fit_classifier, val_split=val_split, bandwidth=bandwidth,
-            random_state=random_state, kernel='aitchison', shrinkage=shrinkage,
-        )
-        
 
 class KDEyILR(KDEyML):
     def __init__(self, classifier: BaseEstimator=None, fit_classifier=True, val_split=5, bandwidth=1., random_state=None):
@@ -138,6 +156,8 @@ def in_simplex(x, atol=1e-8):
 
 
 class MockClassifierFromPosteriors(BaseEstimator):
+    # mock class to bypass classification fit/predict when the input is already provided as the posteriors 
+    # of a pretrained probabilistic classifier
     def __init__(self):
         pass
 

@@ -16,19 +16,38 @@ import quapy.functional as F
 
 class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
     """
+    Bayesian variant of the MLLS/EMQ proposed by 
+    Ye, Changkun, et al. "Label shift estimation for class-imbalance problem: A bayesian approach." 
+    Proceedings of the IEEE/CVF winter conference on applications of computer vision. 2024.
+    
+    Code adapted from:
+    https://github.com/ChangkunYe/MAPLS/blob/main/label_shift/mapls.py
 
-    :param classifier:
-    :param fit_classifier:
-    :param val_split:
+    :param classifier: a scikit-learn's BaseEstimator, or None, in which case the classifier is taken to be
+        the one indicated in `qp.environ['DEFAULT_CLS']`
+    :param fit_classifier: whether to train the classifier, or consider it already fit
+    :param val_split:  specifies the data used for generating classifier predictions. This specification
+        can be made as float in (0, 1) indicating the proportion of stratified held-out validation set to
+        be extracted from the training set; or as an integer (default 5), indicating that the predictions
+        are to be generated in a `k`-fold cross-validation manner (with this integer indicating the value
+        for `k`); or as a tuple `(X,y)` defining the specific set of data to use for validation. Set to
+        None when the method does not require any validation data, in order to avoid that some portion of
+        the training data be wasted.
     :param exact_train_prev: set to True (default) for using the true training prevalence as the initial
         observation; set to False for computing the training prevalence as an estimate of it, i.e., as the
         expected value of the posterior probabilities of the training instances.
-    :param num_samples:
-    :param mcmc_seed:
-    :param confidence_level:
-    :param region:
-    :param prior: an array-like with Dirichlet alpha parameters, a scalar real value to be
-        broadcast to all classes, or one of {'uniform', 'map', 'map2'}
+    :param num_warmup: number of warmup iterations for the MCMC sampler (default 500)
+    :param num_samples: number of samples to draw from the posterior (default 1000)
+    :param mcmc_seed: random seed for the MCMC sampler (default 0)
+    :param confidence_level: float in [0,1] to construct a confidence region around the point estimate (default 0.95)
+    :param region: string, set to `intervals` for constructing confidence intervals (default), or to
+        `ellipse` for constructing an ellipse in the probability simplex, or to `ellipse-clr` for
+        constructing an ellipse in the Centered-Log Ratio (CLR) unconstrained space.
+    :param temperature: temperature (>0) for posterior calibration (default 1.)
+    :param prior: an array-like with the alpha parameters of a Dirichlet prior, a scalar real value
+        to be broadcast to all classes, or one of {'uniform', 'map', 'map2'} (default 'uniform')
+    :param mapls_chain_init: whether to initialize the Markov Chain with a preliminary EM point estimate (default True)
+    :param verbose: bool, whether to display progress bar (default False)           
     """
 
     def __init__(self,
@@ -140,14 +159,8 @@ class BayesianMAPLS(AggregativeSoftQuantifier, WithConfidenceABC):
         return point_estimate, region
 
     def log_likelihood(self, test_classif, test_prev, train_prev):
-        # n_test = test_classif.shape[0]
         log_w = jnp.log(test_prev) - jnp.log(train_prev)
-        # return (1/n_test) * jnp.sum(
-        #     logsumexp(jnp.log(test_classif) + log_w, axis=-1)
-        # )
-        return jnp.sum(
-            logsumexp(jnp.log(test_classif) + log_w, axis=-1)
-        )
+        return jnp.sum(logsumexp(jnp.log(test_classif) + log_w, axis=-1))
 
     def model(self, test_posteriors, alpha):
         test_posteriors = jnp.array(test_posteriors)

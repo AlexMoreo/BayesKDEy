@@ -25,6 +25,10 @@ from collections import defaultdict
 from time import time
 
 
+# -----------------------------------------------------------------------------------------------
+# Point-estimation experiments
+# -----------------------------------------------------------------------------------------------
+
 
 def experiment(dataset: DatasetHandler,
                point_quantifier: AggregativeQuantifier,

@@ -2,7 +2,7 @@ Change Log 0.2.1
 -----------------
 
 - Added mechanisms for Temperature Calibration for coverage
-- Added MAPLS and BayesianEMQ
+- Added MAPLS (BayesianEMQ)
 - Added DirichletProtocol, which allows to generate samples according to a parameterized Dirichlet prior.
 - Improved efficiency of confidence regions coverage functions
 - Added Precise Quantifier to WithConfidence methods (a Bayesian adaptation of HDy)

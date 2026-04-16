@@ -29,6 +29,9 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
         for `k`); or as a tuple `(X,y)` defining the specific set of data to use for validation. Set to
         None when the method does not require any validation data, in order to avoid that some portion of
         the training data be wasted.
+    :param kernel: kernel function for KDE, available kernels include {'gaussian', 'aitchison'}  (default 'gaussian')
+    :param bandwidth: bandwidth for the kernel (default 0.1)
+    :param shrinkage: regularization strength for kernel='aitchison' (default 0.0)
     :param num_warmup: number of warmup iterations for the MCMC sampler (default 500)
     :param num_samples: number of samples to draw from the posterior (default 1000)
     :param mcmc_seed: random seed for the MCMC sampler (default 0)
@@ -36,6 +39,7 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
     :param region: string, set to `intervals` for constructing confidence intervals (default), or to
         `ellipse` for constructing an ellipse in the probability simplex, or to `ellipse-clr` for
         constructing an ellipse in the Centered-Log Ratio (CLR) unconstrained space.
+    :param temperature: temperature (>0) for posterior calibration (default 1.)
     :param prior: an array-like with the alpha parameters of a Dirichlet prior, a scalar real value
         to be broadcast to all classes, or the string 'uniform' for a uniform, uninformative prior (default)
     :param verbose: bool, whether to display progress bar
@@ -65,7 +69,6 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
                 isinstance(prior, Number) or
                 (isinstance(prior, Iterable) and all(isinstance(v, Number) for v in prior))), \
             f'wrong type for {prior=}; expected "uniform", a real scalar, or an array-like of real values'
-        # assert temperature>0., f'temperature must be >0'
         assert 0 <= shrinkage < 1, 'shrinkage must be in [0,1)'
         assert shrinkage == 0 or kernel != 'gaussian', (
             f'wrong combination of {shrinkage=}>0 and {kernel=}; '
@@ -90,7 +93,6 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
 
     def aggregation_fit(self, classif_predictions, labels):
         self.mix_densities = self.get_mixture_components(classif_predictions, labels, self.classes_, self.bandwidth, self.kernel)
-        #print('num mix ', len(self.mix_densities))
         return self
 
     def aggregate(self, classif_predictions: np.ndarray):
@@ -151,55 +153,4 @@ class BayesianKDEy(AggregativeSoftQuantifier, KDEBase, WithConfidenceABC):
             "loglik", (1.0 / self.temperature) * log_likelihood
         )
 
-    def __numpyro_model__depr(self, test_log_densities, alpha):
-        """
-        Deprecated NumPyro model kept for reference.
-        test_densities: shape (n_classes, n_instances,)
-        """
-        n_classes = test_log_densities.shape[0]
-
-        # sample in unconstrained R^(n_classes-1)
-        z = numpyro.sample(
-            "z",
-            dist.Normal(0.0, 1.0).expand([n_classes - 1])
-        )
-
-        ilr = ILRtransformation(jax_mode=True)
-        prev = ilr.inverse(z)  # simplex, shape (n_classes,)
-
-        # for numerical stability:
-        # eps = 1e-10
-        # prev_safe = jnp.clip(prev, eps, 1.0)
-        # prev_safe = prev_safe / jnp.sum(prev_safe)
-        # prev = prev_safe
-
-        # from jax import debug
-        # debug.print("prev = {}", prev)
-        # numpyro.factor(
-        #     "check_prev",
-        #     jnp.where(jnp.all(prev > 0), 0.0, -jnp.inf)
-        # )
-
-        # prior
-        if alpha is not None:
-            alpha = jnp.asarray(alpha)
-            numpyro.factor(
-                'log_prior', dist.Dirichlet(alpha).log_prob(prev)
-            )
-        # if alpha is None, then this corresponds to a weak logistic-normal prior
-
-        # likelihood
-        # test_densities = jnp.array(test_densities)
-        # likelihoods = jnp.dot(prev, test_densities)
-        # likelihoods = jnp.clip(likelihoods, 1e-12, jnp.inf) # numerical stability
-        # numpyro.factor(
-        #     "loglik", (1.0 / self.temperature) * jnp.sum(jnp.log(likelihoods))
-        # )
-
-        log_likelihood = jnp.sum(
-            logsumexp(jnp.log(prev)[:, None] + test_log_densities, axis=0)
-        )
-        numpyro.factor(
-            "loglik", (1.0 / self.temperature) * log_likelihood
-        )
 

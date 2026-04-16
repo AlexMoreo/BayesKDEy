@@ -16,8 +16,6 @@ def temp_calibration(method:WithConfidenceABC,
                      nominal_coverage=0.95,
                      amplitude_threshold=1.,
                      criterion='winkler',
-                     lexicographic=False,
-                     mae_tolerance=0.05,
                      n_jobs=1,
                      verbose=True):
 
@@ -92,38 +90,13 @@ def temp_calibration(method:WithConfidenceABC,
     cwink = None
     cerr = None
 
-    # lexicographic filtering wrt the uncalibrated reference T=1
-    feasible_results = results
-
-    if lexicographic and len(results) > 0:
-        ref = [r for r in results if np.isclose(r[0], 1.0)]
-        if len(ref) == 0:
-            raise ValueError(f'{lexicographic=} requires temperature=1.0 to be present in temp_grid')
-
-        ref_temp, ref_cov, ref_amp, ref_wink, ref_err = ref[0]
-        mae_limit = ref_err * (1.0 + mae_tolerance)
-
-        feasible_results = [r for r in results if r[4] <= mae_limit]
-
-        if verbose:
-            print(
-                f'Lexicographic filter: reference T=1.0 has MAE={ref_err:.6f}; '
-                f'allowing candidates with MAE <= {mae_limit:.6f} '
-                f'({mae_tolerance*100:.1f}% tolerance). '
-                f'{len(feasible_results)}/{len(results)} candidates remain.'
-            )
-
-    # fallback to T=1 if the filter is too strict
-    if len(feasible_results) == 0:
-        feasible_results = [ref]
-
-    if len(feasible_results) > 0:
+    if len(results) > 0:
         if criterion=='winkler':
             # choose min winkler
-            chosen_temperature, ccov, camp, cwink, cerr = min(feasible_results, key=lambda x: x[3])
+            chosen_temperature, ccov, camp, cwink, cerr = min(results, key=lambda x: x[3])
         else:
             # choose best coverage (regardless of amplitude), i.e., closest to nominal
-            chosen_temperature, ccov, camp, cwink, cerr = min(feasible_results, key=lambda x: abs(x[1]-nominal_coverage))
+            chosen_temperature, ccov, camp, cwink, cerr = min(results, key=lambda x: abs(x[1]-nominal_coverage))
 
     if verbose:
         print(
@@ -135,7 +108,6 @@ def temp_calibration(method:WithConfidenceABC,
         )
 
     return chosen_temperature
-
 
 
 

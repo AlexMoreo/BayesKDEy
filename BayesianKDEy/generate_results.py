@@ -32,171 +32,6 @@ pd.set_option("display.float_format", "{:.4f}".format)
 
 
 
-
-
-#def region_score(true_prev, region: ConfidenceRegionABC):
-#    amp = region.montecarlo_proportion(50_000)
-#    if true_prev in region:
-#        cost = 0
-#    else:
-#        scale_cost = 1/region.alpha
-#        cost = scale_cost * dist_aitchison(true_prev, region.closest_point_in_region(true_prev))
-#    return amp + cost
-
-
-"""
-def compute_coverage_amplitude(region_constructor, **kwargs):
-    all_samples = results['samples']
-    all_true_prevs = results['true-prevs']
-
-    def process_one(samples, true_prevs):
-        region = region_constructor(samples, **kwargs)
-        if isinstance(region, ConfidenceIntervals) or isinstance(region, ConfidenceIntervalsCLR) or isinstance(region, ConfidenceIntervalsILR):
-            winkler = region.mean_winkler_score(true_prevs)
-            # winkler_e = region.mean_winkler_score(true_prevs, add_ae=True)
-            cov_soft = region.coverage_soft(true_prevs)
-        else:
-            winkler = None
-            # winkler_e = None
-            cov_soft = None
-        return region.coverage(true_prevs), region.montecarlo_proportion(), winkler, cov_soft
-
-    out = Parallel(n_jobs=3)(
-        delayed(process_one)(samples, true_prevs)
-        for samples, true_prevs in tqdm(
-            zip(all_samples, all_true_prevs),
-            total=len(all_samples),
-            desc='constructing ellipses'
-        )
-    )
-
-    # unzip results
-    coverage, amplitude, winkler, cov_soft = zip(*out)
-    return list(coverage), list(amplitude), list(winkler), list(cov_soft)
-
-
-def update_pickle(report, pickle_path, updated_dict:dict):
-    for k,v in updated_dict.items():
-        report[k]=v
-    pickle.dump(report, open(pickle_path, 'wb'), protocol=pickle.HIGHEST_PROTOCOL)
-
-
-def update_pickle_with_region(report, file, conf_name, conf_region_class, **kwargs):
-    if f'coverage-{conf_name}' not in report:
-        covs, amps, winkler, cov_soft = compute_coverage_amplitude(conf_region_class, **kwargs)
-
-        update_fields = {
-            f'coverage-{conf_name}': covs,
-            f'amplitude-{conf_name}': amps,
-            f'winkler-{conf_name}': winkler,
-            f'coverage-soft-{conf_name}': cov_soft
-        }
-
-        update_pickle(report, file, update_fields)
-"""
-
-"""
-def pareto_front(df, x_col, y_col, maximize_y=True, minimize_x=True):    
-    #Returns a boolean mask indicating whether each row is Pareto-optimal.
-    
-    X = df[x_col].values
-    Y = df[y_col].values
-
-    is_pareto = np.ones(len(df), dtype=bool)
-
-    for i in range(len(df)):
-        if not is_pareto[i]:
-            continue
-        for j in range(len(df)):
-            if i == j:
-                continue
-
-            better_or_equal_x = X[j] <= X[i] if minimize_x else X[j] >= X[i]
-            better_or_equal_y = Y[j] >= Y[i] if maximize_y else Y[j] <= Y[i]
-
-            strictly_better = (
-                (X[j] < X[i] if minimize_x else X[j] > X[i]) or
-                (Y[j] > Y[i] if maximize_y else Y[j] < Y[i])
-            )
-
-            if better_or_equal_x and better_or_equal_y and strictly_better:
-                is_pareto[i] = False
-                break
-
-    return is_pareto
-
-def plot_coverage_vs_amplitude(
-    df,
-    coverage_col,
-    amplitude_col="a-CI",
-    method_col="method",
-    dataset_col=None,
-    error_col=None,
-    error_threshold=None,
-    nominal_coverage=0.95,
-    title=None,
-):
-    df_plot = df.copy()
-
-    # Optional error filtering
-    if error_col is not None and error_threshold is not None:
-        df_plot = df_plot[df_plot[error_col] <= error_threshold]
-
-    # Compute Pareto front
-    pareto_mask = pareto_front(
-        df_plot,
-        x_col=amplitude_col,
-        y_col=coverage_col,
-        maximize_y=True,
-        minimize_x=True
-    )
-
-    plt.figure(figsize=(7, 6))
-
-    # Base scatter
-    sns.scatterplot(
-        data=df_plot,
-        x=amplitude_col,
-        y=coverage_col,
-        hue=method_col,
-        # style=dataset_col,
-        alpha=0.6,
-        s=60,
-        legend=True
-    )
-
-    # Highlight Pareto front
-    plt.scatter(
-        df_plot.loc[pareto_mask, amplitude_col],
-        df_plot.loc[pareto_mask, coverage_col],
-        facecolors='none',
-        edgecolors='black',
-        s=120,
-        linewidths=1.5,
-        label="Pareto front"
-    )
-
-    # Nominal coverage line
-    plt.axhline(
-        nominal_coverage,
-        linestyle="--",
-        color="gray",
-        linewidth=1,
-        label="Nominal coverage"
-    )
-
-    plt.xlabel("Amplitude (fraction of simplex)")
-    plt.ylabel("Coverage")
-    plt.ylim(0, 1.05)
-
-    if title is not None:
-        plt.title(title)
-
-    plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left")
-    plt.tight_layout()
-    plt.show()
-"""
-
 def nicer_method(name:str):
     replacements = {        
         'BoCC': 'Boots-CC',
@@ -205,15 +40,13 @@ def nicer_method(name:str):
         'BaEMQ': 'Bayes-EMQ (MAPLS)',
         'ACC': 'BBSE/ACC',
         'EMQ': 'MLLS/EMQ',
-        'BaKDEaitShrink2': r'Bayes-KDEy(Ait-$\lambda$)',
-        #'BaKDEaitShrink': r'BaKDEy(Ait-$\lambda$)-w',
+        'BaKDEaitShrink': r'Bayes-KDEy(Ait-$\lambda$)',
         'BaKDEait': r'Bayes-KDEy(Ait)',
         'BaKDEgau': r'Bayes-KDEy(Gau)',
-        'Tl': r'TL',
         'T1': r'',
         'Tw': r'$^{cal}$',
         'KDEyML': r'KDEy(Gau)',
-        'KDEyCLRShrink2': r'KDEy(Ait-$\lambda$)',
+        'KDEyCLRShrink': r'KDEy(Ait-$\lambda$)',
         'KDEyCLR': r'KDEy(Ait)',
         'KDEyAitS0.00': r'KDEy(Ait-$\lambda=0.00$)',
         'KDEyAitS0.01': r'KDEy(Ait-$\lambda=0.01$)',
@@ -222,7 +55,6 @@ def nicer_method(name:str):
         'KDEyAitS0.75': r'KDEy(Ait-$\lambda=0.75$)',
         'KDEyAitS0.90': r'KDEy(Ait-$\lambda=0.90$)',
         'KDEyAitS0.99': r'KDEy(Ait-$\lambda=0.99$)',        
-        'new':''
     }
     pattern = re.compile("|".join(re.escape(key) for key in sorted(replacements, key=len, reverse=True)))
     return pattern.sub(lambda match: replacements[match.group(0)], name)
@@ -1035,24 +867,16 @@ def summary_method_label(method_name: str) -> str:
     labels = {
         'BoCC': 'Bootstrap-CC',
         'BoPCC': 'Bootstrap-PCC',
-        'BaACC': 'Bayesian ACC',
         'BaACCT1': 'Bayesian ACC',
         'BaACCTw': 'Bayesian ACC',
-        'BaEMQ': 'Bayesian EMQ',
         'BaEMQT1': 'Bayesian EMQ',
         'BaEMQTw': 'Bayesian EMQ',
-        'BaKDEgau': 'Bayesian KDE (Gaussian)',
         'BaKDEgauT1': 'Bayesian KDE (Gaussian)',
-        'BaKDEgauT1new': 'Bayesian KDE (Gaussian)',
         'BaKDEgauTw': 'Bayesian KDE (Gaussian)',
-        'BaKDEait': r'Bayesian KDE (Ait-$\lambda$)',
         'BaKDEaitT1': r'Bayesian KDE (Ait-$\lambda$)',
-        'BaKDEaitT1new': r'Bayesian KDE (Ait-$\lambda$)',
         'BaKDEaitTw': r'Bayesian KDE (Ait-$\lambda$)',
         'BaKDEaitShrinkT1': r'Bayesian KDE (Ait-$\lambda$)',
         'BaKDEaitShrinkTw': r'Bayesian KDE (Ait-$\lambda$)',
-        'BaKDEaitShrink2T1': r'Bayesian KDE (Ait-$\lambda$)',
-        'BaKDEaitShrink2Tw': r'Bayesian KDE (Ait-$\lambda$)',
     }
     return labels.get(method_name, nicer_method(method_name))
 
@@ -1294,20 +1118,20 @@ if __name__ == '__main__':
     #methods = ['BaACC', 'BaACCT1','BaACCTw',  'BaEMQ',  'BaEMQT1','BaEMQTw', 'BaKDEgau', 'BaKDEgauT1','BaKDEgauTw', 'BaKDEait', 'BaKDEaitTw','BaKDEaitShrinkT1','BaKDEaitShrinkTw']
     #generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
 
-    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink2']     # 'KDEyCLR',
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink']     # 'KDEyCLR',
     generate_tables(methods=methods, outdir_name='tables/point-clr', with_uncertainty=False)
     
-    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML',  'KDEyCLRShrink2']     # 'KDEyCLR',
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML',  'KDEyCLRShrink']     # 'KDEyCLR',
     generate_tables(methods=methods, outdir_name='tables/point', with_uncertainty=False)
     generate_point_modality_summary_table(methods=methods, outdir_name='tables/point')
     #methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink',  'KDEyCLRShrink2']     
     #generate_tables(methods=methods, outdir_name='tables/point2', with_uncertainty=False)
     
-    methods_t1 = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1new',   'BaKDEaitShrink2T1']  # 'BaKDEaitT1new', 'BaKDEaitShrinkT1', 
+    methods_t1 = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1',   'BaKDEaitShrinkT1']  # 'BaKDEaitT1new', 'BaKDEaitShrinkT1', 
     generate_tables(methods=methods_t1, outdir_name='tables/bayesianT1', with_uncertainty=True)
     generate_main_bayesian_summary_table(methods=methods_t1, outdir_name='tables/bayesianT1')
 
-    methods_tcal = ['BoCC', 'BoPCC', 'BaACCTw', 'BaEMQTw', 'BaKDEgauTw',  'BaKDEaitShrink2Tw'] # 'BaKDEaitTw',  'BaKDEaitShrinkTw', 
+    methods_tcal = ['BoCC', 'BoPCC', 'BaACCTw', 'BaEMQTw', 'BaKDEgauTw',  'BaKDEaitShrinkTw'] # 'BaKDEaitTw',  'BaKDEaitShrinkTw', 
     generate_tables(methods=methods_tcal, outdir_name='tables/bayesianTcal', with_uncertainty=True)
     generate_main_bayesian_summary_table(methods=methods_tcal, outdir_name='tables/bayesianTcal')
     generate_combined_bayesian_summary_table(methods_t1=methods_t1, methods_tcal=methods_tcal, outdir_name='tables')

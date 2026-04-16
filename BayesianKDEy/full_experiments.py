@@ -6,7 +6,7 @@ from commons import experiment_path
 from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler
 from quapy.method.confidence import ConfidenceIntervals
 from temperature_calibration import temp_calibration
-from quapy.method.aggregative import AggregativeQuantifier
+
 from quapy.model_selection import GridSearchQ
 import numpy as np
 from tqdm import tqdm
@@ -14,29 +14,9 @@ from collections import defaultdict
 from time import time
 
 
-def model_selection(dataset: DatasetHandler, point_quantifier: AggregativeQuantifier, grid: dict):
-    with qp.util.temp_seed(0):
-        point_quantifier = cp(point_quantifier)
-        print(f'performing model selection for {point_quantifier.__class__.__name__} with grid {grid}')
-        # model selection
-        if len(grid)>0:
-            train, val_prot = dataset.get_train_valprot_for_modsel()
-            print(val_prot)
-            mod_sel = GridSearchQ(
-                model=point_quantifier,
-                param_grid=grid,
-                protocol=val_prot,
-                refit=False,
-                n_jobs=qp.environ['N_JOBS'],
-                verbose=True
-            ).fit(*train.Xy)
-            best_params = mod_sel.best_params_
-            all_params = mod_sel.param_scores_
-        else:
-            best_params = {}
-            all_params = {}
-
-        return best_params, all_params
+# -----------------------------------------------------------------------------------------------
+# Point-estimation experiments
+# -----------------------------------------------------------------------------------------------
 
 
 def temperature_calibration(dataset: DatasetHandler, uncertainty_quantifier):
@@ -46,7 +26,7 @@ def temperature_calibration(dataset: DatasetHandler, uncertainty_quantifier):
             print('calibrating temperature')
             train, val_prot = dataset.get_train_valprot_for_modsel()
             temp_grid=[1., .5, 1.5, 2., 5., 10., 100., 1000.]
-            temperature = temp_calibration(uncertainty_quantifier, train, val_prot, temp_grid=temp_grid, n_jobs=-1, amplitude_threshold=1., criterion='winkler', lexicographic=False)
+            temperature = temp_calibration(uncertainty_quantifier, train, val_prot, temp_grid=temp_grid, n_jobs=-1, amplitude_threshold=1., criterion='winkler')
             uncertainty_quantifier.temperature = temperature
         else:
             temperature = uncertainty_quantifier.temperature
@@ -182,7 +162,6 @@ if __name__ == '__main__':
                       f'coverage-soft={report["results"]["coverage-soft"].mean():.5f}, '
                       f'coverage-hard={report["results"]["coverage-hard"].mean():.5f}, '
                       f'amplitude={report["results"]["amplitude"].mean():.5f}, ')
-
 
 
 

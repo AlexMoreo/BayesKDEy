@@ -133,9 +133,6 @@ class DatasetHandler(ABC):
 class VisualDataHandler(DatasetHandler):
 
     def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=500, random_state=0):
-        # mode features : feature-based, the idea is to learn a LogisticRegression on top
-        # mode predictions : posterior probabilities
-        # assert modality in ['features', 'predictions'], f'unknown {modality=}'
         super().__init__(name=name)
         modality = 'predictions'
         if name.endswith('-f'):
@@ -156,8 +153,6 @@ class VisualDataHandler(DatasetHandler):
 
         if name=='mnist':
             data = fetchMNIST(modality=self.modality)
-        # elif name=='cifar100coarse':
-        #     data = fetchCIFAR100coarse(modality=self.modality)
         elif name=='cifar100':
             data = fetchCIFAR100(modality=self.modality)
         elif name=='cifar10':
@@ -195,10 +190,9 @@ class VisualDataHandler(DatasetHandler):
 
     @classmethod
     def get_datasets(cls):
-        datasets = ['cifar10', 'mnist', 'fashionmnist', 'svhn'] #+ ['cifar100coarse', 'cifar100']
-        # datasets_feat = [f'{d}-f' for d in datasets]
+        datasets = ['cifar10', 'mnist', 'fashionmnist', 'svhn']
         datasets_feat = [f'{d}-l' for d in datasets]
-        return datasets_feat # + datasets
+        return datasets_feat 
 
     @classmethod
     def iter(cls, **kwargs):
@@ -223,10 +217,7 @@ class CIFAR100Handler(VisualDataHandler):
 
     @classmethod
     def get_datasets(cls):
-        datasets = ['cifar100']
-        # datasets_feat = [f'{d}-f' for d in datasets]
-        datasets_feat = [f'{d}-l' for d in datasets]
-        return datasets_feat # + datasets
+        return ['cifar100-l'] 
 
 
 class MaxIterProtocol(AbstractProtocol):
@@ -281,11 +272,10 @@ class CachedProtocol(AbstractProtocol):
         return len(self.cache)
 
 
-# LeQua multiclass tasks
+# LeQua tasks
 class LeQuaHandler(DatasetHandler):
 
     DATASETS = ['LeQua2022-T1A', 'LeQua2022-T1B', 'LeQua2024-T1', 'LeQua2024-T2'] 
-    #DATASETS = ['LeQua2022-T1B', 'LeQua2024-T2']
 
     def __init__(self, name, max_val_samples=100, max_test_samples=100):
         super().__init__(name)        
@@ -336,7 +326,7 @@ class LeQuaHandler(DatasetHandler):
 
     @classmethod
     def is_binary(self):
-        return False
+        return self.name in ['LeQua2022-T1A', 'LeQua2024-T1']
 
     @classmethod
     def get_datasets(cls):
@@ -488,8 +478,6 @@ if __name__ == '__main__':
     train, val, test = fetchMNIST(modality='predictions')
     cls = MockClassifierFromPosteriors()
     cls.fit(*train.Xy)
-    # q = KDEyML(classifier=cls, fit_classifier=False)
-    # q = PACC(classifier=cls, fit_classifier=False)
     q = EMQ(classifier=cls, fit_classifier=False)
     q.fit(*val.Xy)
     test_prot = UPP(test, repeats=100, sample_size=500)
