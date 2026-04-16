@@ -68,6 +68,13 @@ rsync -a \
   --exclude '.codex' \
   --exclude 'CHANGE_LOG.txt' \
   --exclude 'TODO.txt' \
+  --exclude 'docs/' \
+  --exclude 'examples/' \
+  --exclude 'logo/' \
+  --exclude 'LICENSE' \
+  --exclude 'setup.py' \
+  --exclude 'prepare_svmperf.sh' \
+  --exclude 'svm-perf-quantification-ext.patch' \
   --exclude 'data/' \
   --exclude 'figures/' \
   --exclude 'plots/' \
@@ -100,6 +107,13 @@ fi
 # Remove local project history notes that can leak roadmap intent.
 rm -f "$TARGET_DIR/CHANGE_LOG.txt"
 rm -f "$TARGET_DIR/TODO.txt"
+rm -rf "$TARGET_DIR/docs"
+rm -rf "$TARGET_DIR/examples"
+rm -rf "$TARGET_DIR/logo"
+rm -f "$TARGET_DIR/LICENSE"
+rm -f "$TARGET_DIR/setup.py"
+rm -f "$TARGET_DIR/prepare_svmperf.sh"
+rm -f "$TARGET_DIR/svm-perf-quantification-ext.patch"
 rm -rf "$TARGET_DIR/experimental_non_aggregative"
 rm -f "$TARGET_DIR/BayesianKDEy/rlls.py"
 rm -rf "$TARGET_DIR/data"
@@ -124,7 +138,7 @@ echo "  $TARGET_DIR"
 echo
 
 if command -v conda >/dev/null 2>&1; then
-  if conda env export --from-history 2>/dev/null | sed '/^prefix:/d' > "$TARGET_DIR/environment.yml"; then
+  if conda env export 2>/dev/null | sed '/^prefix:/d' > "$TARGET_DIR/environment.yml"; then
     echo "Environment file written to:"
     echo "  $TARGET_DIR/environment.yml"
     echo
