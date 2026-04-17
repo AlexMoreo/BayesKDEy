@@ -7,7 +7,7 @@ from pathlib import Path
 import quapy as qp
 from quapy.protocol import AbstractProtocol
 from tqdm import tqdm
-from commons import MockClassifierFromPosteriors
+
 from quapy.protocol import UPP, DirichletProtocol
 from quapy.data import LabelledCollection
 from quapy.method.aggregative import EMQ
@@ -475,6 +475,8 @@ class UCIBinaryHandler(DatasetHandler):
 
 
 if __name__ == '__main__':
+    from commons import MockClassifierFromPosteriors
+    
     train, val, test = fetchMNIST(modality='predictions')
     cls = MockClassifierFromPosteriors()
     cls.fit(*train.Xy)

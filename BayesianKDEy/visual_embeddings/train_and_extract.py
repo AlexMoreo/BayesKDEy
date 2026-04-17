@@ -223,7 +223,6 @@ if __name__ == "__main__":
             f.write(f"Test samples: {test_samples}\n")
             f.write(f"Validation accuracy: {val_acc:.4f}\n")
             f.write(f"Test accuracy: {test_acc:.4f}\n")
-            f.write("Github repository: https://github.com/pglez82/visiondatasets_quapy\n\n")
             f.write("Data Loading Instructions:\n")
             f.write("The extracted features, predictions, targets, and logits are saved in .npz files.\n")
             f.write("To load the data in Python:\n\n")

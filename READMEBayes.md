@@ -20,11 +20,19 @@ Additional project code is organized as follows:
 
 - `BayesianKDEy/commons.py`: shared utilities and helper classes.
 - `BayesianKDEy/diagnosis/`: scripts for diagnostics, plotting, and post-processing of LaTeX tables.
+- `BayesianKDEy/visual_embeddings`: generate neural embeddings for image datasets (see below)
 - `quapy/`: local copy of the quantification framework used by the experiments, with some unofficial modifications.
 - `result_table/`: local utility for LaTeX table generation and formatting.
 
+
 ## Reproducibility
 
-File `environment.yml` provides a minimal Conda environment specification obtained from the experiment environment history.
+File `environment.yml` provides a snapshot of the Conda environment we used.
 
-While textual and tabular datasets are downloaded automatically by quapy, the image datasets are not. Use the available scripts for generating visual embeddings, and made place them in `BayesianKDEy/data/`.
+While textual and tabular datasets are downloaded automatically by quapy, the image datasets are not. Use the available scripts in `BayesianKDEy/visual_embeddings` for generating visual embeddings, and place them in `BayesianKDEy/data/`. This can be automatically achieved with:
+
+```bash
+bash BayesianKDEy/visual_embeddings/train_and_extract.sh
+```
+
+This script creates the expected folder structure under `BayesianKDEy/data/<dataset>_<model>/`.

@@ -498,7 +498,7 @@ def collect_results_dataframe(methods, dataset_class=None, with_uncertainty=True
     return df, dataset_order, method_order, data_stats
 
 
-def load_selected_hyperparam(result_dir='./results', method_name='KDEyCLRShrink2', param_name='shrinkage', prettify=True):
+def load_selected_hyperparam(result_dir='./results', method_name='KDEyCLRShrink', param_name='shrinkage', prettify=True):
     result_root = resolve_result_dir(result_dir)
     hyper_files = glob(f'{result_root}/hyperparams/*/*__{method_name}.pkl')
     selected = {}
@@ -608,7 +608,7 @@ def replace_zero_amplitudes_in_latex_table(tex_path):
 def postprocess_point_clr_tables(result_dir='./results', outdir_name='tables/point-clr'):
     shrinkage_map = load_selected_hyperparam(
         result_dir=result_dir,
-        method_name='KDEyCLRShrink2',
+        method_name='KDEyCLRShrink',
         param_name='shrinkage',
         prettify=True,
     )
@@ -670,6 +670,9 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
                 latex.format.configuration.stat_mark = 'dag'
                 latex.format.configuration.mean_prec = 4
                 latex.format.configuration.with_mean = False
+                latex.format.configuration.best_color = 'olive'
+                latex.format.configuration.worst_color = None
+                latex.format.configuration.maxtone = 30
 
             if column in [f'c-{region}', f'cs-{region}']:
                 latex.format.configuration.lower_is_better = False
