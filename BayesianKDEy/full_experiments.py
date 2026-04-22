@@ -2,12 +2,10 @@ from pathlib import Path
 from copy import deepcopy as cp
 import quapy as qp
 from BayesianKDEy.methods import get_experimental_methods, MethodDescriptor
-from commons import experiment_path
+from BayesianKDEy.commons import model_selection, experiment_path
 from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler
 from quapy.method.confidence import ConfidenceIntervals
 from temperature_calibration import temp_calibration
-
-from quapy.model_selection import GridSearchQ
 import numpy as np
 from tqdm import tqdm
 from collections import defaultdict

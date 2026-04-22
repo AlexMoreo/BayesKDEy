@@ -371,6 +371,44 @@ def pairwise_symbolic_matrix(df: pd.DataFrame, value: str, method: str = 'method
     return symbol_df, long_df
 
 
+def save_symbolic_matrix_latex(symbol_df: pd.DataFrame, out_path: Path, caption: str | None = None, label: str | None = None):
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    latex_symbol_map = {
+        '~': r'$\approx$',
+        '>>': r'$\gg$',
+        '<<': r'$\ll$',
+        '>': r'$>$',
+        '<': r'$<$',
+        '=': r'$=$',
+    }
+
+    lines = [
+        r'\begin{table*}[t]',
+        r'\centering',
+    ]
+    if caption is not None:
+        lines.append(rf'\caption{{{caption}}}')
+    if label is not None:
+        lines.append(rf'\label{{{label}}}')
+
+    col_spec = 'l' + 'c' * len(symbol_df.columns)
+    lines.append(rf'\begin{{tabular}}{{{col_spec}}}')
+    lines.append(r'\toprule')
+    header = ' & '.join([''] + list(symbol_df.columns)) + r' \\'
+    lines.append(header)
+    lines.append(r'\midrule')
+    for row_label, row in symbol_df.iterrows():
+        row_values = ' & '.join(latex_symbol_map.get(str(v), str(v)) for v in row.tolist())
+        lines.append(f'{row_label} & {row_values} \\\\')
+    lines.append(r'\bottomrule')
+    lines.append(r'\end{tabular}')
+    lines.append(r'\end{table*}')
+
+    out_path.write_text('\n'.join(lines) + '\n')
+    return out_path
+
+
 def print_stat_test_summary(df: pd.DataFrame, value: str, target_method: str, compare_methods=None,
                             family_name: str | None = None, method: str = 'method', benchmark: str = 'dataset',
                             lower_is_better: bool = True):
@@ -711,8 +749,14 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
         strong_pvalue_symbol_threshold=0.001,
         method_order=method_order
     )
-    print(symb)
-    #print(long_df)
+    symbolic_out = resolve_result_dir(result_dir) / outdir_name / 'tables' / 'ae_pairwise_symbols.tex'
+    save_symbolic_matrix_latex(
+        symb,
+        symbolic_out,
+        caption=r'Pairwise symbolic matrix of Wilcoxon-Holm comparisons on AE.',
+        label='tab:ae-pairwise-symbols',
+    )
+    print(f'saved symbolic AE matrix to {symbolic_out}')
 
     if outdir_name == 'tables/point-clr':
         postprocess_point_clr_tables(result_dir=result_dir, outdir_name=outdir_name)
@@ -1104,62 +1148,18 @@ def generate_combined_bayesian_summary_table(
 
 if __name__ == '__main__':
 
-    # notational conventions:
-    # posfix=new, only for Bayesian KDE variats, is an improved implementation affecting the prior
-    # posfix=Tw, temperature calibration with a Winkler score criterio (with the proper alpha=0.05)
-    # posfix=T1, without temperature calibration, i.e., with default T=1
-    # bayesian methods with no posfix correspond to temperature calibration with improper alpha = 0.005
-
-    
-
-    #methods = ['BaACCT1', 'BaEMQT1', 'BaKDEgauT1','BaKDEgauT1new', 'BaKDEaitT1','BaKDEaitT1new',]
-    #generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
-
-    #methods = ['BoCC', 'BoPCC', 'BaACC', 'BaEMQ', 'BaKDEgau',  'BaKDEait']
-    #generate_tables(methods=methods, outdir_name='tables/bayesian', with_uncertainty=True)
-
-    #methods = ['BaACC', 'BaACCT1','BaACCTw',  'BaEMQ',  'BaEMQT1','BaEMQTw', 'BaKDEgau', 'BaKDEgauT1','BaKDEgauTw', 'BaKDEait', 'BaKDEaitTw','BaKDEaitShrinkT1','BaKDEaitShrinkTw']
-    #generate_tables(methods=methods, outdir_name='tables/temp_check', with_uncertainty=True)
-
-    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink']     # 'KDEyCLR',
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink'] 
     generate_tables(methods=methods, outdir_name='tables/point-clr', with_uncertainty=False)
     
-    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML',  'KDEyCLRShrink']     # 'KDEyCLR',
+    methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML',  'KDEyCLRShrink']
     generate_tables(methods=methods, outdir_name='tables/point', with_uncertainty=False)
     generate_point_modality_summary_table(methods=methods, outdir_name='tables/point')
-    #methods = ['CC', 'PCC', 'ACC', 'EMQ', 'KDEyML', 'KDEyCLR', 'KDEyCLRShrink',  'KDEyCLRShrink2']     
-    #generate_tables(methods=methods, outdir_name='tables/point2', with_uncertainty=False)
     
-    methods_t1 = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1',   'BaKDEaitShrinkT1']  # 'BaKDEaitT1new', 'BaKDEaitShrinkT1', 
+    methods_t1 = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1',   'BaKDEaitShrinkT1'] 
     generate_tables(methods=methods_t1, outdir_name='tables/bayesianT1', with_uncertainty=True)
     generate_main_bayesian_summary_table(methods=methods_t1, outdir_name='tables/bayesianT1')
 
-    methods_tcal = ['BoCC', 'BoPCC', 'BaACCTw', 'BaEMQTw', 'BaKDEgauTw',  'BaKDEaitShrinkTw'] # 'BaKDEaitTw',  'BaKDEaitShrinkTw', 
+    methods_tcal = ['BoCC', 'BoPCC', 'BaACCTw', 'BaEMQTw', 'BaKDEgauTw',  'BaKDEaitShrinkTw'] 
     generate_tables(methods=methods_tcal, outdir_name='tables/bayesianTcal', with_uncertainty=True)
     generate_main_bayesian_summary_table(methods=methods_tcal, outdir_name='tables/bayesianTcal')
     generate_combined_bayesian_summary_table(methods_t1=methods_t1, methods_tcal=methods_tcal, outdir_name='tables')
-
-    #methods = ['KDEyCLRShrink', 'BaKDEaitShrinkT1', 'BaKDEaitShrinkTw']
-    #generate_tables(methods=methods, outdir_name='tables/calibration_check', with_uncertainty=False)
-
-    # shrinkage-lambda inspection
-    #methods = [f'KDEyAitS{x:.2f}' for x in [0.99, 0.9, 0.75, 0.5, 0.25, 0.01, 0.00][::-1]] + ['KDEyML' ]
-    #generate_tables(methods=methods, dataset_class=[LeQuaHandler], outdir_name='tables/shrinkage', with_uncertainty=False)
-
-    # varying alpha-prior and alpha-test
-    #methods_t1 = ['BoCC', 'BoPCC', 'BaACCT1', 'BaEMQT1', 'BaKDEgauT1new',   'BaKDEaitShrink2T1']
-    #for prior_alpha, test_alpha in [(0.3, 0.1), (3.0, 10.0)]:
-    #    configname = f'alphaprior{prior_alpha}_alphatest{test_alpha}'
-    #    evaluation_name = f'evaluation'+configname
-
-    #    generate_tables(methods=methods_t1, outdir_name=f'tables/bayesianT1_{configname}', with_uncertainty=True, evaluation_name=evaluation_name)
-        #generate_main_bayesian_summary_table(methods=methods_t1, outdir_name='tables/bayesianT1')
-
-
-    # LeQua 2022: T1B
-    # AE in  [0.01173,0.02799] SLD=0.01976 : we got KDEyML=0.0145(not opmin), EMQ=0.01192(optim)
-    # RAE in [0.87987,2.26462] SLD=1.18207 : we got KDEyML=1.33(not opmin)  ,
-
-    # LeQua 2024: T2
-    # AE in  [0.01274, 0.02097] KDEy=0.0136, SLD=0.0134 : we got KDEyML=0.025(not opmin), EMQ=0.01367(optim)
-    # RAE in [0.92173, 2.67505] KDEy=1.2016, SLD=1.1615 : we got KDEyML=2.39(not opmin)

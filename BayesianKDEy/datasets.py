@@ -132,7 +132,7 @@ class DatasetHandler(ABC):
 
 class VisualDataHandler(DatasetHandler):
 
-    def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=500, random_state=0):
+    def __init__(self, name, n_val_samples=100, n_test_samples=500, sample_size=500, random_state=0):
         super().__init__(name=name)
         modality = 'predictions'
         if name.endswith('-f'):
@@ -212,7 +212,7 @@ class VisualDataHandler(DatasetHandler):
 
 
 class CIFAR100Handler(VisualDataHandler):
-    def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=2000, random_state=0):
+    def __init__(self, name, n_val_samples=100, n_test_samples=500, sample_size=2000, random_state=0):
         super().__init__(name=name, n_val_samples=n_val_samples, n_test_samples=n_test_samples, sample_size=sample_size, random_state=random_state)
 
     @classmethod
@@ -277,7 +277,7 @@ class LeQuaHandler(DatasetHandler):
 
     DATASETS = ['LeQua2022-T1A', 'LeQua2022-T1B', 'LeQua2024-T1', 'LeQua2024-T2'] 
 
-    def __init__(self, name, max_val_samples=100, max_test_samples=100):
+    def __init__(self, name, max_val_samples=100, max_test_samples=500):
         super().__init__(name)        
 
         lequaYear, task = name.split('-')
@@ -341,7 +341,7 @@ class TwitterHandler(DatasetHandler):
 
     DATASETS = qp.datasets.TWITTER_SENTIMENT_DATASETS_TEST
 
-    def __init__(self, name, sample_size=100, n_val_samples=100, n_test_samples=100, min_df=5, random_state=0):
+    def __init__(self, name, sample_size=100, n_val_samples=100, n_test_samples=500, min_df=5, random_state=0):
         super().__init__(name)
         self.sample_size = sample_size
         self.n_val_samples = n_val_samples
@@ -438,7 +438,7 @@ class UCIMulticlassHandler(UCIDatasetHandler):
 
     DATASETS = sorted([d for d in qp.datasets.UCI_MULTICLASS_DATASETS if d not in frozenset(['hcv', 'poker_hand'])])
 
-    def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=1000, random_state=0):
+    def __init__(self, name, n_val_samples=100, n_test_samples=500, sample_size=1000, random_state=0):
         super().__init__(name, n_val_samples, n_test_samples, sample_size, random_state)
 
     @lru_cache(maxsize=None)
@@ -458,7 +458,7 @@ class UCIBinaryHandler(DatasetHandler):
 
     DATASETS = qp.datasets.UCI_BINARY_DATASETS.copy()
 
-    def __init__(self, name, n_val_samples=100, n_test_samples=100, sample_size=500, random_state=0):
+    def __init__(self, name, n_val_samples=100, n_test_samples=500, sample_size=500, random_state=0):
         super().__init__(name, n_val_samples, n_test_samples, sample_size, random_state)
 
     @lru_cache(maxsize=None)

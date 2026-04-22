@@ -1,24 +1,11 @@
-import os.path
 from pathlib import Path
-import pandas as pd
-from sklearn.linear_model import LogisticRegression
 from copy import deepcopy as cp
 import quapy as qp
-from BayesianKDEy.full_experiments import model_selection, arg_parse
+from BayesianKDEy.full_experiments import arg_parse
+from BayesianKDEy.commons import model_selection, experiment_path
 from BayesianKDEy.methods import get_experimental_methods
-from _bayesian_kdey import BayesianKDEy
-from _bayesian_mapls import BayesianMAPLS
-from commons import experiment_path, KDEyCLR, MockClassifierFromPosteriors
-# import datasets
 from datasets import LeQuaHandler, UCIMulticlassHandler, DatasetHandler, VisualDataHandler, CIFAR100Handler, TwitterHandler
-from quapy.method.confidence import ConfidenceIntervals
-from temperature_calibration import temp_calibration
-from quapy.method.aggregative import DistributionMatchingY as DMy, AggregativeQuantifier, EMQ, CC
-from quapy.model_selection import GridSearchQ
-from quapy.data import Dataset, LabelledCollection
-from quapy.method.confidence import BayesianCC, AggregativeBootstrap
-from quapy.method.aggregative import KDEyML, ACC
-from quapy.protocol import UPP
+from quapy.method.aggregative import DistributionMatchingY as AggregativeQuantifier
 import numpy as np
 from tqdm import tqdm
 from collections import defaultdict

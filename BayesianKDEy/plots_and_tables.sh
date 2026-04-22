@@ -4,19 +4,19 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 
-METHODS=(BoCC BoPCC BaACCT1 BaEMQT1 BaKDEgauT1new BaKDEaitShrink2T1)
+METHODS=(BoCC BoPCC BaACCT1 BaEMQT1 BaKDEgauT1 BaKDEaitShrinkT1)
 
 #violinplots (errors under different priors)
-#MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_prior_setup_violins.py "${METHODS[@]}" --metric ae --aggregation trial --yscale log --ymin 0.0001 --ymax 0.5 --n-panels 2 --filename violin_ae.pdf --width 9 --height 2
+MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_prior_setup_violins.py "${METHODS[@]}" --metric ae --aggregation trial --yscale log --ymin 0.0001 --ymax 0.5 --n-panels 2 --filename violin_ae.pdf --width 9 --height 2
 #MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_prior_setup_violins.py "${METHODS[@]}" --metric sre --aggregation trial --yscale log --ymin 0.000001 --ymax 100 --n-panels 2 --filename violin_sre.pdf --width 9 --height 2
 #MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_prior_setup_violins.py "${METHODS[@]}" --metric l1 --aggregation trial  --ymin 0 --ymax 0.2 --n-panels 2 --filename violin_l1.pdf --width 9 --height 2
 
 
 #barplots (error by shift)
 YLIMS=(--height 2 --ymax 7)
-#MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_rank_by_shift_bars.py all "${METHODS[@]}" --results-dir results --modality text --legend-mode none --reserve-legend-space --show-errors "${YLIMS[@]}" --filename rankbars_text.pdf
-#MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_rank_by_shift_bars.py all "${METHODS[@]}" --results-dir results --modality tabular --legend-mode none --reserve-legend-space --show-errors "${YLIMS[@]}" --filename rankbars_tabular.pdf
-#MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_rank_by_shift_bars.py all "${METHODS[@]}" --results-dir results --modality image --legend-mode outside --show-errors "${YLIMS[@]}" --filename rankbars_image_with_legend.pdf
+MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_rank_by_shift_bars.py all "${METHODS[@]}" --results-dir results --modality text --legend-mode none --reserve-legend-space --show-errors "${YLIMS[@]}" --filename rankbars_text.pdf
+MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_rank_by_shift_bars.py all "${METHODS[@]}" --results-dir results --modality tabular --legend-mode none --reserve-legend-space --show-errors "${YLIMS[@]}" --filename rankbars_tabular.pdf
+MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mpl python diagnosis/plot_rank_by_shift_bars.py all "${METHODS[@]}" --results-dir results --modality image --legend-mode outside --show-errors "${YLIMS[@]}" --filename rankbars_image_with_legend.pdf
 
 
 # raw LaTeX tables

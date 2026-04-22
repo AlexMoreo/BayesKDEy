@@ -59,6 +59,10 @@ if [[ "$TARGET_DIR" == "$REPO_ROOT/"* ]]; then
 fi
 
 mkdir -p "$(dirname "$TARGET_DIR")"
+if [[ -e "$TARGET_DIR" ]]; then
+  echo "Removing existing output directory:"
+  echo "  $TARGET_DIR"
+fi
 rm -rf "$TARGET_DIR"
 mkdir -p "$TARGET_DIR"
 
