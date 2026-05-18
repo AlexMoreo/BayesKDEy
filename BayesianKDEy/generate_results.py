@@ -246,10 +246,11 @@ def pairwise_wilcoxon_holm_matrix(df: pd.DataFrame, value: str, method: str = 'm
                                   lower_is_better: bool = True, alternative: str = 'two-sided',
                                   value_col: str = 'holm_pvalue', method_order=None):
     """
-    Builds an all-vs-all pairwise Wilcoxon-Holm comparison matrix.
+    Builds an all-vs-all pairwise Wilcoxon-Holm comparison matrix using
+    a single global Holm correction over all unique method pairs.
 
-    Each row corresponds to one target method tested against all competitors,
-    with Holm correction applied within that target-method family.
+    The underlying pairwise tests are computed once per unordered pair, and the
+    Holm-adjusted p-values are mirrored symmetrically across the matrix.
 
     Parameters
     ----------
@@ -274,22 +275,78 @@ def pairwise_wilcoxon_holm_matrix(df: pd.DataFrame, value: str, method: str = 'm
         provided = [m for m in method_order if m in methods]
         missing = [m for m in methods if m not in provided]
         methods = provided + missing
-    all_results = []
-    for target_method in methods:
-        compare_methods = [m for m in methods if m != target_method]
-        pairwise = wilcoxon_holm_test(
-            df,
-            value=value,
-            target_method=target_method,
-            compare_methods=compare_methods,
-            method=method,
-            benchmark=benchmark,
-            lower_is_better=lower_is_better,
-            alternative=alternative,
-        )
-        all_results.append(pairwise)
+    pv = macro_dataset_table(df, value=value, method=method, benchmark=benchmark)
+    pv = pv.reindex(columns=methods)
 
-    long_df = pd.concat(all_results, ignore_index=True)
+    raw_rows = []
+    raw_pvalues = []
+    for i, method_a in enumerate(methods):
+        for method_b in methods[i + 1:]:
+            scores_a = pv[method_a]
+            scores_b = pv[method_b]
+            diff = scores_a - scores_b
+            wins_a = int((diff < 0).sum()) if lower_is_better else int((diff > 0).sum())
+            losses_a = int((diff > 0).sum()) if lower_is_better else int((diff < 0).sum())
+            ties = int((diff == 0).sum())
+            result = wilcoxon(
+                scores_a,
+                scores_b,
+                zero_method='wilcox',
+                alternative=alternative,
+                method='auto',
+            )
+            raw_rows.append({
+                'method_a': method_a,
+                'method_b': method_b,
+                'wilcoxon_W': float(result.statistic),
+                'pvalue': float(result.pvalue),
+                'mean_diff': float(diff.mean()),
+                'median_diff': float(diff.median()),
+                'wins_a': wins_a,
+                'losses_a': losses_a,
+                'ties': ties,
+            })
+            raw_pvalues.append(float(result.pvalue))
+
+    holm_pvalues = _holm_adjust(raw_pvalues)
+    long_rows = []
+    for row, holm_pvalue in zip(raw_rows, holm_pvalues):
+        row['holm_pvalue'] = holm_pvalue
+        row['significant'] = holm_pvalue < 0.05
+        method_a = row['method_a']
+        method_b = row['method_b']
+        mean_diff = row['mean_diff']
+        median_diff = row['median_diff']
+        wins_a = row['wins_a']
+        losses_a = row['losses_a']
+        ties = row['ties']
+        common = {
+            'wilcoxon_W': row['wilcoxon_W'],
+            'pvalue': row['pvalue'],
+            'holm_pvalue': holm_pvalue,
+            'significant': row['significant'],
+            'ties': ties,
+        }
+        long_rows.append({
+            'target_method': method_a,
+            'competitor': method_b,
+            'mean_diff': mean_diff,
+            'median_diff': median_diff,
+            'wins': wins_a,
+            'losses': losses_a,
+            **common,
+        })
+        long_rows.append({
+            'target_method': method_b,
+            'competitor': method_a,
+            'mean_diff': -mean_diff,
+            'median_diff': -median_diff,
+            'wins': losses_a,
+            'losses': wins_a,
+            **common,
+        })
+
+    long_df = pd.DataFrame(long_rows)
     matrix = long_df.pivot(index='target_method', columns='competitor', values=value_col)
     for m in methods:
         if m not in matrix.index:
@@ -757,6 +814,22 @@ def generate_tables(methods, dataset_class=None, with_uncertainty=True, result_d
         label='tab:ae-pairwise-symbols',
     )
     print(f'saved symbolic AE matrix to {symbolic_out}')
+
+    symb, long_df = pairwise_symbolic_matrix(
+        df,
+        value='sre',
+        pvalue_symbol_threshold=0.05,
+        strong_pvalue_symbol_threshold=0.001,
+        method_order=method_order
+    )
+    symbolic_out = resolve_result_dir(result_dir) / outdir_name / 'tables' / 'sre_pairwise_symbols.tex'
+    save_symbolic_matrix_latex(
+        symb,
+        symbolic_out,
+        caption=r'Pairwise symbolic matrix of Wilcoxon-Holm comparisons on SRE.',
+        label='tab:sre-pairwise-symbols',
+    )
+    print(f'saved symbolic SRE matrix to {symbolic_out}')
 
     if outdir_name == 'tables/point-clr':
         postprocess_point_clr_tables(result_dir=result_dir, outdir_name=outdir_name)

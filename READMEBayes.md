@@ -24,6 +24,38 @@ Additional project code is organized as follows:
 - `quapy/`: local copy of the quantification framework used by the experiments, with some unofficial modifications.
 - `result_table/`: local utility for LaTeX table generation and formatting.
 
+## Running the experiments
+
+Run the Bayesian uncertainty-aware experiments with:
+
+```bash
+python BayesianKDEy/full_experiments.py
+```
+
+Run the point-estimation experiments with:
+
+```bash
+python BayesianKDEy/map_experiments.py
+```
+
+Generate the final plots and LaTeX tables with:
+
+```bash
+bash BayesianKDEy/plots_and_tables.sh
+```
+
+This script runs without parameters and regenerates the final figures and tables from the available result files.
+
+With no arguments, both scripts iterate over all available datasets and methods. The most useful shared arguments are:
+
+- `--method`: run only one method.
+- `--modality`: restrict the run to one data modality (`tabular`, `image`, or `text`).
+- `--dataset`: run only one dataset.
+- `--handler`: restrict the run to one dataset handler class.
+- `--test-alpha`: set the Dirichlet concentration used to generate evaluation bags.
+
+In addition, `BayesianKDEy/full_experiments.py` accepts `--prior-alpha`, which sets the Dirichlet concentration of the Bayesian prior.
+
 
 ## Reproducibility
 
