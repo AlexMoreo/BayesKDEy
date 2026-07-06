@@ -1,124 +1,70 @@
-# QuaPy
+# Bayesian Quantification Artifact
 
-QuaPy is an open source framework for quantification (a.k.a. supervised prevalence estimation, or learning to quantify)
-written in Python.
+This repository contains the code for the Bayesian quantification experiments and the artifact used to reproduce the results reported in the paper.
 
-QuaPy is based on the concept of "data sample", and provides implementations of the
-most important aspects of the quantification workflow, such as (baseline and advanced)
-quantification methods, 
-quantification-oriented model selection mechanisms, evaluation measures, and evaluations protocols
-used for evaluating quantification methods.
-QuaPy also makes available commonly used datasets, and offers visualization tools 
-for facilitating the analysis and interpretation of the experimental results.
+The main scripts are:
 
-### Last updates:
+- `BayesianKDEy/full_experiments.py`: entry point for the Bayesian experiment pipeline.
+- `BayesianKDEy/map_experiments.py`: entry point for the point-estimation experiment pipeline.
+- `BayesianKDEy/plots_and_tables.sh`: script used to generate the final plots and tables from the produced result files.
 
-* Version 0.2.0 is released! major changes can be consulted [here](CHANGE_LOG.txt).
-* The developer API documentation is available [here](https://hlt-isti.github.io/QuaPy/index.html)
-* Manuals are available [here](https://hlt-isti.github.io/QuaPy/manuals.html)
+The main components are:
+- `BayesianKDEy/_bayesian_kdey.py`: implementation of the proposed Bayesian KDE-based quantifier.
+- `BayesianKDEy/_bayesian_mapls.py`: Bayesian MAPLS baseline used in the experiments.
+- `BayesianKDEy/datasets.py`: declarations and handlers for the datasets used in the experiments.
+- `BayesianKDEy/methods.py`: declarations of the quantification methods included in the study.
+- `BayesianKDEy/logit_calibration.py`: Bias-Corrected Temperature Scaling for neural generated logits
+- `BayesianKDEy/temperature_calibration.py`: Implements our proposed Winkler-score based temperature calibration.
 
-### Installation
+Additional project code is organized as follows:
 
-```commandline
-pip install quapy
+- `BayesianKDEy/commons.py`: shared utilities and helper classes.
+- `BayesianKDEy/diagnosis/`: scripts for diagnostics, plotting, and post-processing of LaTeX tables.
+- `BayesianKDEy/visual_embeddings`: generate neural embeddings for image datasets (see below)
+- `quapy/`: local copy of the quantification framework used by the experiments, with some unofficial modifications.
+- `result_table/`: local utility for LaTeX table generation and formatting.
+
+## Running the experiments
+
+Run the Bayesian uncertainty-aware experiments with:
+
+```bash
+python BayesianKDEy/full_experiments.py
 ```
 
-### Cite QuaPy
+Run the point-estimation experiments with:
 
-If you find QuaPy useful (and we hope you will), please consider citing the original paper in your research:
-
-```
-@inproceedings{moreo2021quapy,
-  title={QuaPy: a python-based framework for quantification},
-  author={Moreo, Alejandro and Esuli, Andrea and Sebastiani, Fabrizio},
-  booktitle={Proceedings of the 30th ACM International Conference on Information \& Knowledge Management},
-  pages={4534--4543},
-  year={2021}
-}
+```bash
+python BayesianKDEy/map_experiments.py
 ```
 
-## A quick example:
+Generate the final plots and LaTeX tables with:
 
-The following script fetches a dataset of tweets, trains, applies, and evaluates a quantifier based on the 
-_Adjusted Classify & Count_ quantification method, using, as the evaluation measure, the _Mean Absolute Error_ (MAE)
-between the predicted and the true class prevalence values
-of the test set.
-
-```python
-import quapy as qp
-
-training, test = qp.datasets.fetch_UCIBinaryDataset("yeast").train_test
-
-# create an "Adjusted Classify & Count" quantifier
-model = qp.method.aggregative.ACC()
-Xtr, ytr = training.Xy
-model.fit(Xtr, ytr)
-
-estim_prevalence = model.predict(test.X)
-true_prevalence = test.prevalence()
-
-error = qp.error.mae(true_prevalence, estim_prevalence)
-print(f'Mean Absolute Error (MAE)={error:.3f}')
+```bash
+bash BayesianKDEy/plots_and_tables.sh
 ```
 
-Quantification is useful in scenarios characterized by prior probability shift. In other
-words, we would be little interested in estimating the class prevalence values of the test set if 
-we could assume the IID assumption to hold, as this prevalence would be roughly equivalent to the 
-class prevalence of the training set. For this reason, any quantification model 
-should be tested across many samples, even ones characterized by class prevalence 
-values different or very different from those found in the training set.
-QuaPy implements sampling procedures and evaluation protocols that automate this workflow.
-See the [documentation](https://hlt-isti.github.io/QuaPy/manuals.html) for detailed examples.
+This script runs without parameters and regenerates the final figures and tables from the available result files.
 
-## Features
+With no arguments, both scripts iterate over all available datasets and methods. The most useful shared arguments are:
 
-* Implementation of many popular quantification methods (Classify-&-Count and its variants, Expectation Maximization,
-quantification methods based on structured output learning, HDy, QuaNet, quantification ensembles, among others).
-* Versatile functionality for performing evaluation based on sampling generation protocols (e.g., APP, NPP, etc.).
-* Implementation of most commonly used evaluation metrics (e.g., AE, RAE, NAE, NRAE, SE, KLD, NKLD, etc.).
-* Datasets frequently used in quantification (textual and numeric), including:
-    * 32 UCI Machine Learning datasets.
-    * 11 Twitter quantification-by-sentiment datasets.
-    * 3 product reviews quantification-by-sentiment datasets. 
-    * 4 tasks from LeQua 2022 competition and 4 tasks from LeQua 2024 competition
-    * IFCB for Plancton quantification 
-* Native support for binary and single-label multiclass quantification scenarios.
-* Model selection functionality that minimizes quantification-oriented loss functions.
-* Visualization tools for analysing the experimental results.
+- `--method`: run only one method.
+- `--modality`: restrict the run to one data modality (`tabular`, `image`, or `text`).
+- `--dataset`: run only one dataset.
+- `--handler`: restrict the run to one dataset handler class.
+- `--test-alpha`: set the Dirichlet concentration used to generate evaluation bags.
 
-## Requirements
+In addition, `BayesianKDEy/full_experiments.py` accepts `--prior-alpha`, which sets the Dirichlet concentration of the Bayesian prior.
 
-* scikit-learn, numpy, scipy
-* pytorch (for QuaNet)
-* svmperf patched for quantification (see below)
-* joblib
-* tqdm
-* pandas, xlrd
-* matplotlib
 
-## Contributing
+## Reproducibility
 
-In case you want to contribute improvements to quapy, please generate pull request to the "devel" branch.
-  
-## Documentation
+File `environment.yml` provides a snapshot of the Conda environment we used.
 
-Check out the [developer API documentation here](https://hlt-isti.github.io/QuaPy/index.html). 
+While textual and tabular datasets are downloaded automatically by quapy, the image datasets are not. Use the available scripts in `BayesianKDEy/visual_embeddings` for generating visual embeddings, and place them in `BayesianKDEy/data/`. This can be automatically achieved with:
 
-Check out the [Manuals](https://hlt-isti.github.io/QuaPy/manuals.html), in which many code examples
-are provided:
+```bash
+bash BayesianKDEy/visual_embeddings/train_and_extract.sh
+```
 
-* [Datasets](https://hlt-isti.github.io/QuaPy/manuals/datasets.html)
-* [Evaluation](https://hlt-isti.github.io/QuaPy/manuals/evaluation.html)
-* [Protocols](https://hlt-isti.github.io/QuaPy/manuals/protocols.html)
-* [Methods](https://hlt-isti.github.io/QuaPy/manuals/methods.html)
-* [SVMperf](https://hlt-isti.github.io/QuaPy/manuals/explicit-loss-minimization.html)
-* [Model Selection](https://hlt-isti.github.io/QuaPy/manuals/model-selection.html)
-* [Plotting](https://hlt-isti.github.io/QuaPy/manuals/plotting.html)
-
-## Acknowledgments:
-
-<img src="docs/source/SoBigData.png" alt="SoBigData++" width="250"/>
-
-This work has been supported by the QuaDaSh project 
-_"Finanziato dall’Unione europea---Next Generation EU, 
-Missione 4 Componente 2 CUP B53D23026250001"_.
+This script creates the expected folder structure under `BayesianKDEy/data/<dataset>_<model>/`.
